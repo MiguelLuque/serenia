@@ -709,11 +709,26 @@ export function ChatView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, status, isClosed])
 
+  const questionnaireId = !isClosed && !isTimeExpired && activeQuestionnaire?.status !== 'scored'
+    ? activeQuestionnaire?.instanceId : undefined
+  const questionnaireRef = useRef<HTMLDivElement>(null)
+  const lastScroll = useRef<{ id: string | undefined; count: number } | null>(null)
   useEffect(() => {
-    if (listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight
+    const list = listRef.current
+    if (!list) return
+    const card = questionnaireRef.current
+    if (card) {
+      // Show a new questionnaire from its heading. Later replies stay above it
+      // and should be readable even if the form fills the entire viewport.
+      const isNew = lastScroll.current?.id !== questionnaireId
+      if (!isNew && lastScroll.current?.count === messages.length && status === 'ready') return
+      const cardTop = card.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
+      list.scrollTop = isNew ? cardTop - 8 : cardTop - list.clientHeight
+    } else {
+      list.scrollTop = list.scrollHeight
     }
-  }, [messages, status])
+    lastScroll.current = { id: questionnaireId, count: messages.length }
+  }, [messages, status, questionnaireId])
 
   const lastMessage = messages.at(-1)
   const lastHasAssistantText = lastMessage?.role === 'assistant' && lastMessage.parts.some(part => part.type === 'text' && part.text.trim().length > 0)
@@ -740,7 +755,7 @@ export function ChatView({
                 : 'El contador indica el fin del tiempo; falta confirmar el cierre guardado.'
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-7.5rem)] w-full max-w-2xl flex-col gap-3 md:h-[calc(100dvh-5rem)]">
+    <div className="mx-auto flex h-[calc(100dvh-4.5rem)] min-h-[26rem] w-full max-w-2xl flex-col gap-2 max-md:-my-6 md:gap-3 md:h-[calc(100dvh-5rem)]">
       <div
         className={`flex items-center justify-between gap-3 rounded-2xl border px-3 py-2 text-sm sm:px-4 ${
           isEnding
@@ -797,9 +812,9 @@ export function ChatView({
       {closeNotice && <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-stone-800">{closeNotice}</p>}
       {retrying && <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-stone-800">Reintentando el mismo turno guardado. Puedes seguir escribiendo mientras esperamos.</p>}
 
-      <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-1 py-2">
+      <div ref={listRef} className="min-h-28 flex-1 space-y-3 overflow-y-auto px-1 py-2">
         {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-5 px-4 text-center">
+          <div className="flex min-h-full flex-col items-center justify-center gap-5 px-4 text-center">
             <BrandOrb className="size-14" />
             <div>
               <p className="landing-serif text-[1.75rem] leading-tight text-stone-900">Empieza cuando quieras.</p>
@@ -820,6 +835,22 @@ export function ChatView({
           ))
         )}
         {showTyping && <TypingBubble />}
+        {questionnaireId && activeQuestionnaire && (
+          <div ref={questionnaireRef}>
+            <QuestionnaireCard
+              key={activeQuestionnaire.instanceId}
+              instanceId={activeQuestionnaire.instanceId}
+              definition={activeQuestionnaire.definition}
+              items={activeQuestionnaire.items}
+              onSubmitted={() => {
+                // A scored result is durable. If another turn is pending,
+                // its notice is consumed by the next admitted turn.
+                if (!recovery && status === 'ready') void send('He completado el cuestionario.')
+                router.refresh()
+              }}
+            />
+          </div>
+        )}
       </div>
 
       {localSubmissions.filter(submission => submission.state !== 'sending' || isClosed).map((submission, index) => (
@@ -833,7 +864,7 @@ export function ChatView({
           </p>
           {isClosed
             ? <textarea aria-label={`Mensaje pendiente ${index + 1}`} value={submission.text} readOnly className="mt-2 block w-full rounded-lg border border-stone-300 bg-white p-2" />
-            : <p className="mt-2 whitespace-pre-wrap">{submission.text}</p>}
+            : <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{submission.text}</p>}
           <button type="button" onClick={() => void copyLocalSubmission(submission)} className={`mt-2 ${secondaryActionClass}`}>
             Copiar texto
           </button>
@@ -862,21 +893,6 @@ export function ChatView({
       ) : (
         <>
           {isTimeExpired && <p role="status" className="rounded-xl bg-muted p-3 text-sm text-stone-800">Tiempo agotado para mensajes nuevos ordinarios. El borrador pendiente solo sigue en esta pantalla; cópialo antes de recargar o salir. Una respuesta ya aceptada puede terminar y puedes reintentar el mismo turno. Confirma el cierre cuando termine. Si necesitas comunicar una señal urgente nueva, activa el envío urgente. <UrgentHelpText lead={false} linkClassName="font-semibold underline underline-offset-2" /></p>}
-          {!isTimeExpired && activeQuestionnaire &&
-            activeQuestionnaire.status !== 'scored' && (
-              <QuestionnaireCard
-                key={activeQuestionnaire.instanceId}
-                instanceId={activeQuestionnaire.instanceId}
-                definition={activeQuestionnaire.definition}
-                items={activeQuestionnaire.items}
-                onSubmitted={() => {
-                  // A scored result is durable. If another turn is pending,
-                  // its notice is consumed by the next admitted turn.
-                  if (!recovery && status === 'ready') void send('He completado el cuestionario.')
-                  router.refresh()
-                }}
-              />
-            )}
           {(isTimeExpired || closeUncertain || closeConfirmation || closeNotice || recovery || recoveryChecking || status === 'error' || status === 'submitted' || status === 'streaming' || localSubmissions.some(submission => submission.state !== 'sending')) && <div role="group" aria-label="Estado del envío" className={`space-y-2.5 rounded-xl text-sm text-stone-800 ${onlyWaiting ? 'px-1' : 'bg-muted p-3'}`}>
             <p role="status" aria-live="polite" className={onlyWaiting ? 'text-muted-foreground' : 'font-medium'}>{recoveryStatus}</p>
             {recovery?.canRetry && !recoveryChecking && !urgentMode && <button type="button" disabled={closing || retrying || resolvingTurn || status === 'submitted' || status === 'streaming'} onClick={() => void retry()} className={primaryActionClass}>Reintentar el mismo mensaje</button>}

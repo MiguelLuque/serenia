@@ -24,6 +24,7 @@ export function ChatInput({ onSend, status, disabled = false, draft }: ChatInput
   const sendDisabled = isDisabled || sending || (status !== 'ready' && status !== 'error')
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       void submit()
@@ -50,7 +51,7 @@ export function ChatInput({ onSend, status, disabled = false, draft }: ChatInput
           aria-label="Mensaje para Serenia"
           value={text}
           onChange={e => setText(e.target.value)}
-          placeholder="Escribe lo que quieras compartir…"
+          placeholder="Escribe un mensaje…"
           onKeyDown={handleKeyDown}
           disabled={isDisabled}
           className="max-h-40 min-h-11 resize-none border-0 bg-transparent px-2 py-2.5 text-base shadow-none focus-visible:ring-0 md:text-[15px] dark:bg-transparent"

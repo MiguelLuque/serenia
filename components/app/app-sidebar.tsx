@@ -56,6 +56,7 @@ export function AppSidebar({ displayName, role, profileMemoryEnabled = false }: 
       <SidebarHeader className="gap-4 px-3 pt-4 group-data-[collapsible=icon]:px-2">
         <Link
           href="/app"
+          aria-label="Serenia"
           onClick={() => { if (isMobile) setOpenMobile(false) }}
           className="flex items-center gap-2.5 rounded-md text-lg font-semibold tracking-tight text-stone-900 outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:justify-center"
         >
@@ -80,7 +81,7 @@ export function AppSidebar({ displayName, role, profileMemoryEnabled = false }: 
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
-                      render={<Link href={item.href} aria-current={isActive ? 'page' : undefined} onClick={() => { if (isMobile) setOpenMobile(false) }} />}
+                      render={<Link aria-label={item.label} href={item.href} aria-current={isActive ? 'page' : undefined} onClick={() => { if (isMobile) setOpenMobile(false) }} />}
                       isActive={isActive}
                       tooltip={item.label}
                       className="h-10 rounded-lg px-3 data-active:bg-white data-active:text-primary data-active:shadow-sm data-active:ring-1 data-active:ring-stone-900/5"
@@ -102,6 +103,7 @@ export function AppSidebar({ displayName, role, profileMemoryEnabled = false }: 
               <SidebarMenuButton
                 type="submit"
                 tooltip="Cerrar sesión"
+                aria-label="Cerrar sesión"
                 className="h-10 rounded-lg px-3 text-muted-foreground"
               >
                 <LogOut />

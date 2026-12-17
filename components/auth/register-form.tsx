@@ -4,10 +4,9 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 import { registerAction } from '@/app/(auth)/actions'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { CredentialFields } from './credential-fields'
 import { LoaderCircle } from 'lucide-react'
-import { authButtonClass, authErrorClass, authInputClass, authLabelClass } from '@/components/auth/field-styles'
+import { authButtonClass, authErrorClass } from '@/components/auth/field-styles'
 
 export function RegisterForm() {
   const [state, formAction, pending] = useActionState(registerAction, undefined)
@@ -17,33 +16,17 @@ export function RegisterForm() {
       {state?.error && (
         <div
           role="alert"
-          aria-live="polite"
+          tabIndex={-1}
+          autoFocus
           className={authErrorClass}
         >
           {state.error}
         </div>
       )}
-      <div className="space-y-2">
-        <Label htmlFor="email" className={authLabelClass}>Email</Label>
-        <Input id="email" name="email" type="email" required autoComplete="email" placeholder="tu@email.com" className={authInputClass} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password" className={authLabelClass}>Contraseña</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          className={authInputClass}
-          required
-          autoComplete="new-password"
-        />
-        <p className="text-xs text-stone-500">
-          Mínimo 8 caracteres, una mayúscula y un número.
-        </p>
-      </div>
+      <CredentialFields registration />
       <label className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white/70 p-3.5 text-sm leading-relaxed text-stone-600">
-        <input type="checkbox" name="consent" className="mt-1 size-4 shrink-0 accent-teal-700" />
-        <span>Entiendo que es un entorno de pruebas con <Link href="/terminos" className="underline">borrador técnico de uso</Link> e <Link href="/privacidad" className="underline">información provisional de privacidad</Link>. La aceptación vigente se completa en el perfil.</span>
+        <input type="checkbox" name="consent" required className="mt-1 size-4 shrink-0 accent-teal-700" />
+        <span>Entiendo que es un entorno de pruebas con <Link href="/terminos" target="_blank" rel="noopener" className="underline">borrador técnico de uso<span className="sr-only"> (se abre en otra pestaña)</span></Link> e <Link href="/privacidad" target="_blank" rel="noopener" className="underline">información provisional de privacidad<span className="sr-only"> (se abre en otra pestaña)</span></Link>. La aceptación vigente se completa en el perfil.</span>
       </label>
       <Button type="submit" disabled={pending} className={authButtonClass}>
         {pending && <LoaderCircle aria-hidden className="size-4 animate-spin" />}

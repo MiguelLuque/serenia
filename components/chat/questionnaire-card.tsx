@@ -72,30 +72,31 @@ function QuestionnaireInstance({
   const sorted = [...items].sort((a, b) => a.order_index - b.order_index)
   const isCssrs = definition.code === 'CSSRS'
   const isAsq = definition.code === 'ASQ'
-  // ASQ item 5 is conditional: only ask if any of items 1-4 is positive.
-  const visibleItems = isAsq
-    ? sorted.filter((item) => {
-        if (item.order_index < 5) return true
-        const anyPositive = [1, 2, 3, 4].some(
-          (o) => (answers[o]?.value ?? 0) === 1,
-        )
-        return anyPositive
-      })
-    : isCssrs
-      ? sorted.filter(item => !([3, 4, 5].includes(item.order_index) && answers[2]?.value === 0) && !(item.order_index === 7 && answers[6]?.value === 0))
-      : sorted
+  function isVisible(order: number, values: Record<number, Option>) {
+    if (isAsq && order >= 5) return [1, 2, 3, 4].some(i => values[i]?.value === 1)
+    if (isCssrs && [3, 4, 5].includes(order)) return values[2]?.value !== 0
+    if (isCssrs && order === 7) return values[6]?.value !== 0
+    return true
+  }
+  const visibleItems = sorted.filter(item => isVisible(item.order_index, answers))
 
   const current = visibleItems[currentIdx]
   const isLast = currentIdx === visibleItems.length - 1
 
   function selectOption(option: Option) {
-    if (!current) return
-    setAnswers((prev) => ({ ...prev, [current.order_index]: option }))
+    if (!current || submitting || error) return
+    setAnswers(prev => {
+      const next = { ...prev, [current.order_index]: option }
+      // Editing a gate can hide later items. Ask afresh if they reappear.
+      for (const item of sorted) {
+        if (!isVisible(item.order_index, next)) delete next[item.order_index]
+      }
+      return next
+    })
   }
 
   async function handleNext() {
-    if (!current) return
-    if (!answers[current.order_index]) return
+    if (!current || submitting || !answers[current.order_index]) return
     if (!isLast) {
       advancedRef.current = true
       setCurrentIdx((i) => i + 1)
@@ -120,14 +121,14 @@ function QuestionnaireInstance({
           body: JSON.stringify({ answers: payload }),
         },
       )
-      if (!res.ok) throw new Error('No se pudieron guardar las respuestas. Puedes reintentar sin perderlas.')
+      if (!res.ok) throw new Error('questionnaire_submission_failed')
       setSubmitted(true)
       // Notify the parent after durable scoring. It sends immediately only
       // when no turn is outstanding; otherwise the next admitted turn sees it.
       onSubmitted?.()
       router.refresh()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error enviando respuestas')
+    } catch {
+      setError('No se pudo confirmar el envío. Puedes reintentar con las mismas respuestas.')
       setSubmitting(false)
     }
   }
@@ -136,7 +137,8 @@ function QuestionnaireInstance({
   useEffect(() => {
     if (!advancedRef.current) return
     advancedRef.current = false
-    promptRef.current?.focus()
+    promptRef.current?.focus({ preventScroll: true })
+    promptRef.current?.scrollIntoView?.({ block: 'nearest' })
   }, [currentIdx])
 
   if (submitted) {
@@ -158,7 +160,7 @@ function QuestionnaireInstance({
   const progress = Math.round(((currentIdx + 1) / visibleItems.length) * 100)
 
   return (
-    <Card className="max-h-[55dvh] overflow-y-auto rounded-2xl border border-stone-200/80 shadow-[0_8px_30px_-12px_rgba(15,80,75,0.25)] ring-0" size="sm">
+    <Card className="rounded-2xl border border-stone-200/80 shadow-[0_8px_30px_-12px_rgba(15,80,75,0.25)] ring-0" size="sm">
       <CardHeader className="gap-1.5">
         <CardTitle className="text-[15px]">{header.title}</CardTitle>
         <p className="text-xs text-muted-foreground">{header.duration}</p>
@@ -175,29 +177,43 @@ function QuestionnaireInstance({
         <p id={promptId} ref={promptRef} tabIndex={-1} className="text-[15px] font-medium text-stone-900 outline-none">{current.prompt}</p>
         <div role="radiogroup" aria-labelledby={promptId} className="flex flex-col gap-2">
           {options.map((opt) => {
-            const isSelected = selected?.value === opt.value
+            const isSelected = selected?.value === opt.value && selected.label === opt.label
             return (
               <label
-                key={opt.value}
+                key={JSON.stringify([opt.value, opt.label])}
                 className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2 text-left text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-600 ${
                   isSelected
                     ? 'border-teal-700 bg-teal-50 text-teal-950'
                     : 'border-stone-200 bg-white text-stone-800 hover:border-stone-300 hover:bg-stone-50'
                 }`}
               >
-                <input type="radio" name={`question-${instanceId}-${current.order_index}`} value={opt.value} checked={isSelected} disabled={submitting} onChange={() => selectOption(opt)} className="size-4 shrink-0 accent-teal-700" />
+                <input type="radio" name={`question-${instanceId}-${current.order_index}`} value={opt.value} checked={isSelected} disabled={submitting || !!error} onChange={() => selectOption(opt)} className="size-4 shrink-0 accent-teal-700" />
                 {opt.label}
               </label>
             )
           })}
         </div>
         {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          {currentIdx > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={submitting || !!error}
+              onClick={() => {
+                advancedRef.current = true
+                setCurrentIdx(i => Math.max(0, i - 1))
+              }}
+              className="mr-auto h-11 rounded-full px-4"
+            >
+              Anterior
+            </Button>
+          )}
           <Button
             type="button"
             onClick={handleNext}
             disabled={!selected || submitting}
-            className="h-10 rounded-full px-5"
+            className="h-11 rounded-full px-5"
           >
             {isLast ? (submitting ? 'Enviando…' : 'Enviar') : 'Siguiente'}
           </Button>

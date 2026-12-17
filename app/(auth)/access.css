@@ -1,0 +1,35 @@
+.access-scene {
+  background: #dfefec url('/serenia-lake.svg') center bottom / 100% 100% no-repeat;
+}
+.access-footer {
+  background: linear-gradient(transparent, #0d3d3c 24%);
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+.access-scene :is(a, button):focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.access-scene button[type='submit']:focus-visible {
+  outline-color: #12635e;
+}
+@media (max-aspect-ratio: 6/5) {
+  .access-scene {
+    background-size: 139% 85%;
+    background-position-x: 50%;
+  }
+}
+@media (max-width: 40rem) {
+  .access-scene {
+    background-size: auto 100%;
+    background-position-x: 18%;
+  }
+  .access-footer {
+    background: linear-gradient(transparent, #0d3d3c 2rem);
+  }
+}
+
+@media (max-height: 48rem) {
+  .access-scene header, .access-scene main { padding-block: .625rem; }
+  .access-scene main > div { padding-block: 1.75rem; }
+  .access-footer { padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
+}

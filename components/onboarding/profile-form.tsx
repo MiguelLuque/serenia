@@ -31,9 +31,10 @@ export function ProfileForm({ initial }: { initial?: { informal_name: string; pr
           Nombre por el que prefieres que te llamemos
         </Label>
         <Input
-          className="h-10 bg-white"
+          className="h-12 bg-white md:text-base"
           id="informalName"
           name="informalName"
+          autoComplete="nickname"
           defaultValue={initial?.informal_name}
           type="text"
           required
@@ -49,7 +50,7 @@ export function ProfileForm({ initial }: { initial?: { informal_name: string; pr
           name="pronouns"
           defaultValue={initial?.pronouns ?? ''}
           required
-          className="flex h-10 w-full rounded-lg border border-input bg-white px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+          className="flex h-12 w-full rounded-lg border border-input bg-white px-3 py-1 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
         >
           <option value="">Selecciona…</option>
           <option value="el">Él</option>
@@ -61,14 +62,15 @@ export function ProfileForm({ initial }: { initial?: { informal_name: string; pr
 
       <div className="space-y-2">
         <Label htmlFor="birthDate">Fecha de nacimiento</Label>
-        <Input className="h-10 bg-white" id="birthDate" name="birthDate" type="date" defaultValue={initial?.birth_date ?? ''} required />
-        <p className="text-sm text-muted-foreground">Acceso para personas de 18 años o más.</p>
+        <Input className="h-12 bg-white md:text-base" id="birthDate" name="birthDate" type="date" autoComplete="bday" aria-describedby="age-note" defaultValue={initial?.birth_date ?? ''} required />
+        <p id="age-note" className="text-sm text-muted-foreground">Acceso para personas de 18 años o más.</p>
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="reasonForConsulting">¿Qué te trae a Serenia?</Label>
         <Textarea
-          className="bg-white"
+          className="bg-white md:text-base"
+          aria-describedby="reason-note"
           id="reasonForConsulting"
           name="reasonForConsulting"
           defaultValue={initial?.reason_for_consulting ?? ''}
@@ -77,12 +79,13 @@ export function ProfileForm({ initial }: { initial?: { informal_name: string; pr
           maxLength={2000}
           rows={4}
         />
+        <p id="reason-note" className="text-sm text-muted-foreground">Entre 10 y 2000 caracteres. Para el piloto, utiliza un caso ficticio.</p>
       </div>
 
       <input type="hidden" name="acceptanceVersion" value={CURRENT_ACCEPTANCE_VERSION} />
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="acceptance" required className="mt-1 size-4 accent-teal-700" />
-        <span>He leído el <Link href="/terminos" className="underline">borrador técnico de uso</Link> y la <Link href="/privacidad" className="underline">información provisional de privacidad</Link> ({CURRENT_ACCEPTANCE_VERSION}). Entiendo las limitaciones de la IA y que no hay atención de emergencias ni revisión humana inmediata garantizada. Esta aceptación se registra con fecha y versión para pruebas; no autoriza un lanzamiento.</span>
+        <span>He leído el <Link href="/terminos" target="_blank" rel="noopener" className="underline">borrador técnico de uso<span className="sr-only"> (se abre en otra pestaña)</span></Link> y la <Link href="/privacidad" target="_blank" rel="noopener" className="underline">información provisional de privacidad<span className="sr-only"> (se abre en otra pestaña)</span></Link> ({CURRENT_ACCEPTANCE_VERSION}). Entiendo las limitaciones de la IA y que no hay atención de emergencias ni revisión humana inmediata garantizada. Esta aceptación se registra con fecha y versión para pruebas; no autoriza un lanzamiento.</span>
       </label>
       <Button type="submit" disabled={pending} className="h-11 w-full rounded-full text-[15px] shadow-md shadow-teal-900/15">
         {pending ? 'Guardando…' : 'Completar perfil'}
