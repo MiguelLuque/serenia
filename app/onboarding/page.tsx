@@ -20,7 +20,7 @@ export default async function Page() {
         <PageHeader
           className="mt-10"
           eyebrow="Antes de empezar"
-          title="Tu perfil y aceptación vigente"
+          title="Cuéntanos un poco sobre ti"
           description="Serenia está en fase de pruebas. Estos datos personalizan la conversación y pueden procesarse por los proveedores de alojamiento, datos e IA descritos en la información provisional de privacidad."
         />
         <div className="mt-8 rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)] sm:p-7">

@@ -52,7 +52,7 @@ export default async function SesionesPage() {
       <PageHeader
         eyebrow="Historial"
         title="Tus sesiones"
-        description="Aquí encontrarás un resumen de cada sesión cerrada."
+        description="Consulta tus sesiones cerradas y los resúmenes que tu profesional haya autorizado."
       />
 
       {(!sessions || sessions.length === 0) ? (
@@ -100,7 +100,7 @@ export default async function SesionesPage() {
                 </CardHeader>
                 <CardContent>
                   {summary ? (
-                    <p className="text-[15px] leading-relaxed text-stone-700">{summary}</p>
+                    <p className="wrap-anywhere text-[15px] leading-relaxed whitespace-pre-line text-stone-700">{summary}</p>
                   ) : (
                     <p className="text-sm text-muted-foreground">
                       {report && report.state !== 'available' ? REPORT_STATE_COPY[report.state] : REPORT_STATE_COPY.unavailable}

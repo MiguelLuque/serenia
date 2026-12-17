@@ -24,7 +24,7 @@ export function PageHeader({
         {eyebrow && (
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>
         )}
-        <h1 className={cn('landing-serif text-[2rem] leading-[1.1] sm:text-[2.375rem] text-stone-900', eyebrow && 'mt-1.5')}>
+        <h1 className={cn('landing-serif wrap-anywhere text-[2rem] leading-[1.1] sm:text-[2.375rem] text-stone-900', eyebrow && 'mt-1.5')}>
           {title}
         </h1>
         {description && (

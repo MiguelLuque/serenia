@@ -34,7 +34,7 @@ export function MessageBubble({ message, showAvatar = true, animate = false }: M
         }`}
       >
         {textParts.map((part, i) => (
-          <span key={i} className="whitespace-pre-wrap">
+          <span key={i} className="whitespace-pre-wrap wrap-anywhere">
             {part.text}
           </span>
         ))}

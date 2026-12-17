@@ -1,6 +1,19 @@
-import Link from 'next/link'
-import { CURRENT_ACCEPTANCE_VERSION } from '@/lib/shared/onboarding/acceptance'
+import { PilotDocument } from '@/components/shared/pilot-document'
+
+export const metadata = { title: 'Privacidad · Serenia' }
 
 export default function Page() {
-  return <main className="mx-auto max-w-2xl space-y-4 px-4 py-12"><h1 className="text-2xl font-semibold">Información provisional de privacidad</h1><p>Versión: {CURRENT_ACCEPTANCE_VERSION}</p><p>Borrador técnico para pruebas; pendiente de revisión jurídica y de acuerdos de tratamiento. No constituye una política legal aprobada.</p><p>Se procesan datos de cuenta, perfil, mensajes, cuestionarios y evaluaciones, que pueden incluir información sensible de salud. El paciente recibe solo el resumen autorizado; los informes internos y notas se reservan al contexto clínico autorizado.</p><p>El código usa Supabase para autenticación y almacenamiento. Las llamadas de IA pasan por Vercel AI Gateway al proveedor y modelo configurados; el proveedor por defecto en el código es Anthropic y la configuración admite otros como OpenAI. El proveedor efectivo debe verificarse antes del uso. Según el despliegue, el alojamiento y los workflows pueden ejecutarse en Vercel. Los datos enviados a estos servicios salen del dispositivo; no se promete procesamiento exclusivamente dentro de Serenia.</p><p>Las ubicaciones, conservación, transferencias, subencargados, base jurídica y derechos deben confirmarse con la configuración y contratos reales. Este borrador no afirma residencia de datos, retención cero ni exclusión de entrenamiento sin verificar esas condiciones.</p><p>Para pruebas locales, usa solo identidades y contenido ficticios. El responsable, contacto y procedimientos efectivos de derechos deben definirse antes del uso con pacientes reales.</p><Link className="underline" href="/onboarding">Volver al perfil</Link></main>
+  return (
+    <PilotDocument title="Información provisional de privacidad">
+      <p>Este borrador técnico para pruebas está pendiente de revisión jurídica y de acuerdos de tratamiento. No constituye una política legal aprobada.</p>
+      <h2>Qué datos se utilizan</h2>
+      <p>Se procesan datos de cuenta, perfil, mensajes, cuestionarios y evaluaciones, que pueden incluir información sensible de salud. El paciente recibe solo el resumen autorizado. Los informes internos y notas se reservan al contexto clínico autorizado.</p>
+      <h2>Dónde se procesan</h2>
+      <p>Serenia utiliza Supabase para la autenticación y el almacenamiento. Según la configuración, las solicitudes de IA se envían directamente a OpenAI o a través de Vercel AI Gateway al proveedor configurado. El proveedor efectivo debe verificarse antes del uso.</p>
+      <p>El alojamiento y los procesos en segundo plano pueden ejecutarse en Vercel. Los datos enviados a estos servicios salen del dispositivo.</p>
+      <h2>Qué queda por confirmar</h2>
+      <p>Las ubicaciones, conservación, transferencias, subencargados, base jurídica y derechos deben confirmarse con la configuración y contratos reales. Este borrador no afirma residencia de datos, retención cero ni exclusión de entrenamiento sin verificar esas condiciones.</p>
+      <p>Usa solo identidades y contenido ficticios en las pruebas. El responsable, contacto y procedimientos efectivos de derechos deben definirse antes del uso con pacientes reales.</p>
+    </PilotDocument>
+  )
 }

@@ -206,7 +206,7 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
       <PageHeader
         eyebrow={TODAY_FORMATTER.format(new Date())}
         title={name ? `Hola, ${name}.` : 'Hola.'}
-        description="Aquí puedes iniciar una sesión con Serenia o continuar la que ya tienes abierta."
+        description={activeSession ? "Puedes retomar la conversación donde la dejaste." : "¿De qué te gustaría hablar hoy?"}
       />
 
       {activeSession ? (
@@ -256,7 +256,7 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
                 <CardTitle>Resumen de tu última sesión</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-[15px] leading-relaxed text-stone-700">
+                <p className="wrap-anywhere text-[15px] leading-relaxed whitespace-pre-line text-stone-700">
                   {lastClosed.report?.summary}
                 </p>
               </CardContent>
