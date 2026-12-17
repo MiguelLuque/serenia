@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import { BrandOrb } from '@/components/brand/brand-mark'
+import { renderInlineFormat } from './inline-format'
 
 interface MessageBubbleProps {
   message: UIMessage
@@ -35,7 +36,7 @@ export function MessageBubble({ message, showAvatar = true, animate = false }: M
       >
         {textParts.map((part, i) => (
           <span key={i} className="whitespace-pre-wrap wrap-anywhere">
-            {part.text}
+            {isUser ? part.text : renderInlineFormat(part.text)}
           </span>
         ))}
       </div>
