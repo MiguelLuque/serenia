@@ -31,14 +31,14 @@ type SuicidalityLevel = AssessmentSummary['risk_assessment']['suicidality']
 type SelfHarmLevel = AssessmentSummary['risk_assessment']['self_harm']
 
 const SUICIDALITY_OPTIONS: Array<{ value: SuicidalityLevel; label: string }> = [
-  { value: 'none', label: 'Sin ideación' },
+  { value: 'none', label: 'Sin indicios de ideación' },
   { value: 'passive', label: 'Ideación pasiva' },
   { value: 'active', label: 'Ideación activa' },
   { value: 'acute', label: 'Ideación aguda' },
 ]
 
 const SELF_HARM_OPTIONS: Array<{ value: SelfHarmLevel; label: string }> = [
-  { value: 'none', label: 'Sin autolesiones' },
+  { value: 'none', label: 'Sin indicios de autolesión' },
   { value: 'historic', label: 'Autolesiones previas' },
   { value: 'current', label: 'Autolesiones actuales' },
 ]
@@ -359,7 +359,7 @@ export function AssessmentEditor({
           <div className="flex flex-col gap-2">
             <Label htmlFor="risk-substance">Consumo agudo de sustancias</Label>
             <select id="risk-substance" value={draft.risk_assessment.substance_use_acute ?? ''} onChange={e => updateRisk('substance_use_acute', e.target.value === '' ? null : e.target.value as AssessmentSummary['risk_assessment']['substance_use_acute'])} className="rounded border p-2">
-              <option value="">Sin evaluar</option><option value="none">Sin consumo agudo</option><option value="suspected">Consumo agudo sospechado</option><option value="confirmed">Consumo agudo confirmado</option>
+              <option value="">Sin evaluar</option><option value="none">Sin indicios de consumo agudo</option><option value="suspected">Consumo agudo sospechado</option><option value="confirmed">Consumo agudo confirmado</option>
             </select>
           </div>
           <div className="flex flex-col gap-2">
