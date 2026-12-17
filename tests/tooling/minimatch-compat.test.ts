@@ -63,7 +63,18 @@ describe('fixed minimatch with legacy consumer exports', () => {
     expect(JSON.parse(result.stdout)).toEqual([true, false, true, true, true])
   })
   it('retains the upstream expansion cap on the bounded amplification regression', () => {
-    const result = child(`import{Minimatch}from'minimatch';const m=new Minimatch(Array(12).fill('**/../a/b').join('/'),{optimizationLevel:2,braceExpandMax:64});console.log(JSON.stringify({sets:m.set.length}));`)
+    const result = child(`
+      import { Minimatch } from 'minimatch'
+      import assert from 'node:assert/strict'
+      const expand = n => new Minimatch(Array(n).fill('**/../a/b').join('/'), {
+        optimizationLevel: 2, braceExpandMax: 64
+      })
+      // The patched version rejects excess expansion instead of truncating it.
+      for (const n of [7, 12]) {
+        assert.throws(() => expand(n), { name: 'RangeError', message: /too many patterns/ })
+      }
+      console.log(JSON.stringify({ sets: expand(6).set.length }))
+    `)
     expect(result.status, result.stderr).toBe(0)
     expect(JSON.parse(result.stdout)).toEqual({ sets: 64 })
   })
