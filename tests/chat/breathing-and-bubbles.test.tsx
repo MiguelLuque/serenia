@@ -42,3 +42,29 @@ it('crisis banner keeps both phone links', () => {
   expect(screen.getByRole('link', { name: /Línea 024/ }).getAttribute('href')).toBe('tel:024')
   expect(screen.getByRole('link', { name: /112 emergencias/ }).getAttribute('href')).toBe('tel:112')
 })
+
+it('assistant bubble renders inline bold and italics instead of literal asterisks', () => {
+  const text = 'Te propongo: **abrir la tarea prioritaria\ny decidir el siguiente paso**. Y *con calma*.'
+  const { container } = render(<MessageBubble message={{ id: '2', role: 'assistant', parts: [{ type: 'text', text }] }} />)
+  expect(container.querySelector('strong')?.textContent).toBe('abrir la tarea prioritaria\ny decidir el siguiente paso')
+  expect(container.querySelector('em')?.textContent).toBe('con calma')
+  expect(container.textContent).not.toContain('*')
+})
+
+it('unclosed or spaced asterisks stay literal, and the patient\'s own text is never reformatted', () => {
+  const { container: assistant } = render(<MessageBubble message={{ id: '3', role: 'assistant', parts: [{ type: 'text', text: 'Escribiendo **a medias y 2 * 3 = 6' }] }} />)
+  expect(assistant.querySelector('strong, em')).toBeNull()
+  expect(assistant.textContent).toContain('**a medias y 2 * 3 = 6')
+  const { container: user } = render(<MessageBubble message={{ id: '4', role: 'user', parts: [{ type: 'text', text: 'yo escribo **así**' }] }} />)
+  expect(user.querySelector('strong')).toBeNull()
+  expect(user.textContent).toBe('yo escribo **así**')
+})
+
+it('italics nested in bold, or triple asterisks, leave no stray asterisk', () => {
+  for (const text of ['es **muy *importante***', '***fuerte***']) {
+    const { container, unmount } = render(<MessageBubble message={{ id: text, role: 'assistant', parts: [{ type: 'text', text }] }} />)
+    expect(container.querySelector('strong em')).not.toBeNull()
+    expect(container.textContent).not.toContain('*')
+    unmount()
+  }
+})
