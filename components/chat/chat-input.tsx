@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import type { ChatStatus } from 'ai'
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp, Mic, Square } from 'lucide-react'
+import { appendDictation, useVoiceDictation } from './use-voice-dictation'
 
 interface ChatInputProps {
   onSend: (text: string) => void | boolean | Promise<void | boolean>
@@ -21,6 +22,10 @@ export function ChatInput({ onSend, status, disabled = false, draft }: ChatInput
   const [error, setError] = useState(false)
 
   const isDisabled = disabled
+  const dictation = useVoiceDictation({ onText: spoken => setText(current => appendDictation(current, spoken)) })
+  const listening = dictation.state === 'listening'
+  const stopDictation = dictation.stop
+  useEffect(() => { if (isDisabled) stopDictation() }, [isDisabled, stopDictation])
   const sendDisabled = isDisabled || sending || (status !== 'ready' && status !== 'error')
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -35,6 +40,7 @@ export function ChatInput({ onSend, status, disabled = false, draft }: ChatInput
     const value = text.trim()
     if (!value || sendDisabled) return
     setSending(true); setError(false)
+    dictation.stop()
     // The active send owns this text; typing now creates a separate draft.
     setText('')
     try {
@@ -56,6 +62,19 @@ export function ChatInput({ onSend, status, disabled = false, draft }: ChatInput
           disabled={isDisabled}
           className="max-h-40 min-h-11 resize-none border-0 bg-transparent px-2 py-2.5 text-base shadow-none focus-visible:ring-0 md:text-[15px] dark:bg-transparent"
         />
+        {dictation.state !== 'unsupported' && (
+          <button
+            type="button"
+            onClick={dictation.toggle}
+            disabled={isDisabled || dictation.state === 'preparing'}
+            aria-pressed={listening}
+            aria-label={listening ? 'Detener el dictado' : 'Dictar con la voz'}
+            title={listening ? 'Detener el dictado' : 'Dictar con la voz'}
+            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:ring-3 focus-visible:ring-teal-600/35 focus-visible:outline-none disabled:opacity-50 ${listening ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'}`}
+          >
+            {listening ? <Square aria-hidden className="size-4 fill-current" /> : <Mic aria-hidden className="size-5" />}
+          </button>
+        )}
         <Button
           type="button"
           onClick={() => void submit()}
@@ -66,6 +85,15 @@ export function ChatInput({ onSend, status, disabled = false, draft }: ChatInput
           <span className="sr-only sm:not-sr-only">Enviar</span>
         </Button>
       </div>
+      {(listening || dictation.message) && (
+        <p role="status" className="mt-2 px-2 text-sm text-stone-700">
+          {listening
+            ? dictation.local
+              ? 'Escuchando. Tu voz se convierte en texto en este dispositivo; revisa el texto antes de enviarlo.'
+              : 'Escuchando. Tu navegador puede enviar el audio a su servicio de voz para convertirlo en texto; revísalo antes de enviarlo.'
+            : dictation.message}
+        </p>
+      )}
       {error && <p role="alert" className="mt-2 px-2 text-sm text-red-800">No se pudo enviar. Tu texto sigue aquí.</p>}
     </div>
   )
