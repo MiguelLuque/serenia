@@ -84,3 +84,53 @@ describe('literal bounded profile extraction', () => {
     expect(JSON.parse(generateText.mock.calls[0][0].prompt).sourceText).toBe(sourceText)
   })
 })
+
+describe('profile extraction through direct Anthropic Haiku', () => {
+  const KEY = 'sentinel-anthropic-key-profile'
+  const reply = (body: unknown, stopReason = 'end_turn') => Response.json({ id: 'msg_fictional', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [{ type: 'text', text: typeof body === 'string' ? body : JSON.stringify(body) }], stop_reason: stopReason, stop_sequence: null, usage: { input_tokens: 60, output_tokens: 20 } })
+  async function run(sourceText: string, response: () => Response | Promise<Response>, targets: typeof target[] = []) {
+    vi.stubEnv('LLM_TRANSPORT', 'direct')
+    vi.stubEnv('ANTHROPIC_API_KEY', KEY)
+    vi.stubEnv('LLM_PROFILE_EXTRACTION_PROVIDER', 'anthropic')
+    vi.stubEnv('LLM_PROFILE_EXTRACTION_MODEL', 'claude-haiku-5-5')
+    const requests: Array<{ url: string; body: Record<string, unknown> }> = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => { requests.push({ url: String(url), body: JSON.parse(String(init.body)) }); return response() })
+    const sdk = await vi.importActual<typeof import('ai')>('ai')
+    generateText.mockImplementation(options => sdk.generateText(options))
+    try {
+      const outcome = await extractProfileObservations(sourceText, targets).then(value => ({ value, error: undefined as Error | undefined }), (error: Error) => ({ value: undefined, error }))
+      return { ...outcome, requests }
+    } finally { vi.unstubAllGlobals() }
+  }
+  it('sends literal JSON data with native structured output and keeps grounded quotes', async () => {
+    const source = 'Antes vivía solo, ahora comparto piso.'
+    const observations = [{ category: 'context', quote: 'ahora comparto piso', time_scope: 'current', supersedes_id: null }, { category: 'history', quote: 'Antes vivía solo', time_scope: 'historical', supersedes_id: null }]
+    expect(ProfileExtractionSchema.safeParse({ observations }).success).toBe(true)
+    const { value, requests } = await run(source, () => reply({ observations }))
+    expect(requests).toHaveLength(1)
+    expect(requests[0].body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 1500, output_config: { format: { type: 'json_schema' } } })
+    expect(JSON.parse((requests[0].body.messages as Array<{ content: Array<{ text: string }> }>)[0].content[0].text)).toEqual({ sourceText: source, knownTargets: [] })
+    expect(value).toEqual({ observations })
+  })
+  it.each([
+    ['an ungrounded quote', () => reply({ observations: [{ ...observation, quote: 'Mi hermano no duerme' }] })],
+    ['a third-party fact reworded as the user', () => reply({ observations: [{ ...observation, quote: 'Estoy pasando una mala época' }] })],
+    ['a correction to an unknown target', () => reply({ observations: [{ ...observation, supersedes_id: '22222222-2222-4222-8222-222222222222' }] })],
+    ['invalid JSON', () => reply('{"observations": [')],
+    ['a refusal', () => reply('', 'refusal')],
+    ['truncation', () => reply('{"observations":[{"category":"concern"', 'max_tokens')],
+    ['HTTP 401', () => Response.json({ type: 'error', error: { type: 'authentication_error', message: 'x' } }, { status: 401 })],
+    ['HTTP 429', () => Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'x' } }, { status: 429 })],
+    ['HTTP 529', () => Response.json({ type: 'error', error: { type: 'overloaded_error', message: 'x' } }, { status: 529 })],
+    ['a timeout', () => { throw Object.assign(new Error('aborted'), { name: 'TimeoutError' }) }],
+  ])('never turns %s into memory', async (_label, response) => {
+    const { error, requests } = await run('Mi hermano está pasando una mala época. Me cuesta dormir.', response)
+    expect(error?.message).toBe('profile_extraction_failed')
+    expect(error?.cause).toBeUndefined()
+    expect(requests).toHaveLength(1)
+  })
+  it('accepts a grounded correction only for a confirmed same-category target', async () => {
+    const { value } = await run('Me cuesta dormir', () => reply({ observations: [{ ...observation, supersedes_id: id }] }), [target])
+    expect(value).toEqual({ observations: [{ ...observation, supersedes_id: id }] })
+  })
+})
