@@ -28,7 +28,7 @@ type SuicidalityLevel = 'none' | 'passive' | 'active' | 'acute'
 type SelfHarmLevel = 'none' | 'historic' | 'current'
 
 const SUICIDALITY_LABEL: Record<SuicidalityLevel, string> = {
-  none: 'Sin ideación',
+  none: 'Sin indicios de ideación',
   passive: 'Ideación pasiva',
   active: 'Ideación activa',
   acute: 'Ideación aguda',
@@ -45,7 +45,7 @@ const SUICIDALITY_VARIANT: Record<
 }
 
 const SELF_HARM_LABEL: Record<SelfHarmLevel, string> = {
-  none: 'Sin autolesiones',
+  none: 'Sin indicios de autolesión',
   historic: 'Autolesiones previas',
   current: 'Autolesiones actuales',
 }
@@ -388,8 +388,8 @@ function AssessmentSections({
               {SELF_HARM_LABEL[risk.self_harm] ?? risk.self_harm}
             </Badge>
           </div>
-          <div><span className="font-medium">Heteroagresión: </span>{({ none: 'Sin heteroagresión', verbal: 'Agresión verbal', plan: 'Plan de agresión' })[risk.heteroaggression]}</div>
-          <div><span className="font-medium">Consumo agudo de sustancias: </span>{risk.substance_use_acute === null ? 'Sin evaluar' : ({ none: 'Sin consumo agudo', suspected: 'Consumo agudo sospechado', confirmed: 'Consumo agudo confirmado' })[risk.substance_use_acute]}</div>
+          <div><span className="font-medium">Heteroagresión: </span>{({ none: 'Sin indicios de heteroagresión', verbal: 'Agresión verbal', plan: 'Plan de agresión' })[risk.heteroaggression]}</div>
+          <div><span className="font-medium">Consumo agudo de sustancias: </span>{risk.substance_use_acute === null ? 'Sin evaluar' : ({ none: 'Sin indicios de consumo agudo', suspected: 'Consumo agudo sospechado', confirmed: 'Consumo agudo confirmado' })[risk.substance_use_acute]}</div>
           {risk.notes && (
             <div>
               <div className="font-medium">Notas</div>

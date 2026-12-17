@@ -42,7 +42,7 @@ describe('loadPromptFromMarkdown', () => {
     const expected = raw.replace(/^---\n[\s\S]*?\n---\n/, '').trim()
     expect(createHash('sha256').update(loadPromptFromMarkdown(path)).digest('hex'))
       .toBe(createHash('sha256').update(expected).digest('hex'))
-    expect(getPromptArtifact(path)).toMatchObject({ version: '1.1.0', path, sourceSha256: createHash('sha256').update(raw).digest('hex'), bodySha256: createHash('sha256').update(expected).digest('hex') })
+    expect(getPromptArtifact(path)).toMatchObject({ version: '1.2.0', path, sourceSha256: createHash('sha256').update(raw).digest('hex'), bodySha256: createHash('sha256').update(expected).digest('hex') })
     expect(Object.isFrozen(getPromptArtifact(path))).toBe(true)
   })
 })
