@@ -26,11 +26,11 @@ it.each(['busy', 'active', 'unknown', 'error'])('keeps draft and urgent actions 
  fixture.resolveError = state === 'error'
  render(<ChatView {...props} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Borrador siguiente' } })
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await screen.findByText(/no hemos podido confirmar la resolución/i)
  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Borrador siguiente')
- expect(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' })).toBeTruthy()
- expect(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Enviar un aviso urgente' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
  expect(fixture.refresh).not.toHaveBeenCalled()
  expect(fixture.resolveArgs).toEqual({ p_session_id: props.sessionId, p_request_id: recovery.requestId, p_expected_attempt: 1 })
 })
@@ -38,77 +38,77 @@ it('does not resolve an unconfirmed local fallback without an attempt number', (
  const { attempt: _attempt, ...unconfirmed } = recovery
  void _attempt
  render(<ChatView {...props} initialRecovery={unconfirmed} />)
- expect(screen.queryByRole('button', { name: 'Comprobar y resolver turno pendiente' })).toBeNull()
- expect(screen.getByRole('button', { name: 'Comprobar estado guardado' })).toBeTruthy()
+ expect(screen.queryByRole('button', { name: 'Desbloquear el mensaje pendiente' })).toBeNull()
+ expect(screen.getByRole('button', { name: 'Comprobar de nuevo' })).toBeTruthy()
 })
 it('refreshes a stale generation before resolving a newer attempt', async () => {
  fixture.resolveStatus = 'stale'; fixture.attempt = 2
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalledTimes(1))
  expect(fixture.resolveArgs).toEqual({ p_session_id: props.sessionId, p_request_id: recovery.requestId, p_expected_attempt: 1 })
  fixture.resolveStatus = 'busy'
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await screen.findByText(/no hemos podido confirmar la resolución/i)
  expect(fixture.resolveArgs).toEqual({ p_session_id: props.sessionId, p_request_id: recovery.requestId, p_expected_attempt: 2 })
 })
 it('shows the stored close after a closed resolution', async () => {
  fixture.resolveStatus = 'closed'; fixture.closed = true
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await screen.findAllByText('La sesión ha terminado.')
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
 })
 it('recovers the stored answer after a completed resolution', async () => {
  fixture.resolveStatus = 'completed'; fixture.failed = false; fixture.replied = true
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await screen.findByText('Respuesta guardada')
- expect(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
 })
 it('keeps exact replay available when completion is confirmed but its answer is not visible', async () => {
  fixture.resolveStatus = 'completed'; fixture.failed = false; fixture.replied = false
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalled())
- expect(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeTruthy()
- expect(screen.getByText(/no podemos confirmar que la respuesta se muestre/i)).toBeTruthy()
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ expect(screen.getByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
+ expect(screen.getByText(/tiene respuesta, pero no se ha cargado/i)).toBeTruthy()
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.rpcCalls).toBeGreaterThanOrEqual(4))
- expect(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeTruthy()
- expect(screen.getByText(/no podemos confirmar que la respuesta se muestre/i)).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
+ expect(screen.getByText(/tiene respuesta, pero no se ha cargado/i)).toBeTruthy()
 })
 it('does not revive completed replay after the response was successfully replayed', async () => {
  fixture.resolveStatus = 'completed'; fixture.failed = false
  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => reply()))
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalled())
  fixture.holdNextMessages = true
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await screen.findByText('Respuesta guardada')
- await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull())
+ await waitFor(() => expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull())
  await act(async () => { fixture.releases.shift()!() })
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
 })
 it('refreshes the questionnaire after confirmed resolution and preserves the draft', async () => {
  fixture.resolveStatus = 'failed'
  render(<ChatView {...props} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Borrador siguiente' } })
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalledTimes(1))
  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Borrador siguiente')
- expect(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
 })
 it('does not apply a late resolution after a new urgent turn', async () => {
  fixture.resolveStatus = 'failed'; fixture.holdResolution = true
  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => reply()))
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await waitFor(() => expect(fixture.releaseResolution).not.toBeNull())
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Voy a matarme ahora' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await screen.findByText('Respuesta guardada')
@@ -121,19 +121,19 @@ it('reports an uncertain result if resolution stalls and ignores a late completi
  vi.useFakeTimers()
  render(<ChatView {...props} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Borrador siguiente' } })
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await act(async () => { await Promise.resolve(); await Promise.resolve() })
  expect(fixture.releaseResolution).not.toBeNull()
  await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
  expect(screen.getByText(/no hemos podido confirmar la resolución/i)).toBeTruthy()
  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Borrador siguiente')
- expect(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Enviar un aviso urgente' })).toBeTruthy()
  const first = fixture.releaseResolution!
  fixture.holdResolution = false; fixture.resolveStatus = 'busy'
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
  await act(async () => { first() })
- expect((screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }) as HTMLButtonElement).disabled).toBe(false)
+ expect((screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }) as HTMLButtonElement).disabled).toBe(false)
  expect(fixture.refresh).not.toHaveBeenCalled()
 })
 it('times out a stalled follow-up read and ignores its late snapshot', async () => {
@@ -141,12 +141,12 @@ it('times out a stalled follow-up read and ignores its late snapshot', async () 
  vi.useFakeTimers()
  render(<ChatView {...props} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Borrador siguiente' } })
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
  expect(fixture.releases).toHaveLength(1)
  await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
  expect(screen.getByText(/no hemos podido confirmar la resolución/i)).toBeTruthy()
- expect((screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }) as HTMLButtonElement).disabled).toBe(false)
+ expect((screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }) as HTMLButtonElement).disabled).toBe(false)
  await act(async () => { fixture.releases.shift()!() })
  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Borrador siguiente')
  expect(fixture.refresh).not.toHaveBeenCalled()
@@ -155,9 +155,9 @@ it('does not invalidate a newer manual recovery read when resolution times out',
  fixture.holdResolution = true; fixture.holdNextMessages = true; fixture.replied = true
  vi.useFakeTimers()
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve() })
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
  expect(fixture.releases).toHaveLength(1)
  await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
@@ -169,18 +169,18 @@ it('does not offer resolution during an in-flight retry', async () => {
  let release: (() => void) | undefined
  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => new Promise<Response>(done => { release = () => done(reply()) })))
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await waitFor(() => expect(release).toBeDefined())
- expect((screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }) as HTMLButtonElement).disabled).toBe(true)
+ expect((screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }) as HTMLButtonElement).disabled).toBe(true)
  await act(async () => { release!() })
  await screen.findByText('Respuesta guardada')
 })
 it('keeps the outcome unconfirmed when the subsequent recovery read fails', async () => {
  fixture.resolveStatus = 'failed'; fixture.failRecoveryRpc = true
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' }))
  await screen.findByText(/No se pudo comprobar el estado/i)
- expect(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Enviar un aviso urgente' })).toBeTruthy()
  expect(fixture.refresh).not.toHaveBeenCalled()
 })
 it.each([null, recovery])('preserves an explicit urgent draft through the displayed deadline and keeps a send path (recovery=%j)', async initialRecovery => {
@@ -194,7 +194,7 @@ it.each([null, recovery])('preserves an explicit urgent draft through the displa
  const input=screen.queryByRole('textbox') as HTMLTextAreaElement|null
  expect(input?.value).toBe('Voy a matarme ahora')
  expect((screen.getByRole('button',{name:'Enviar'}) as HTMLButtonElement).disabled).toBe(true)
- fireEvent.click(screen.getByRole('button',{name:'Interrumpir espera y enviar una señal urgente'}))
+ fireEvent.click(screen.getByRole('button',{name:'Enviar un aviso urgente'}))
  expect(input?.value).toBe('Voy a matarme ahora')
  expect((screen.getByRole('button',{name:'Enviar'}) as HTMLButtonElement).disabled).toBe(false)
  vi.useRealTimers()
@@ -207,7 +207,7 @@ it.each([null, recovery])('preserves an explicit urgent draft through the displa
 it('rehydrates a failed turn and retries the same request and text without duplicating it', async () => {
  const fetch = vi.fn().mockImplementation(async () => reply()); vi.stubGlobal('fetch', fetch)
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await screen.findByText('Respuesta guardada')
  expect(screen.getAllByText('Mi texto original')).toHaveLength(1)
  const body = JSON.parse(fetch.mock.calls[0][1].body)
@@ -218,7 +218,7 @@ it('refreshes server-rendered questionnaire state after a successful retry witho
  // The failed turn may already have persisted a questionnaire whose tool event
  // was never returned. The retry can be plain text, as the server test shows.
  render(<ChatView {...props} activeQuestionnaire={null} />)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await screen.findByText('Respuesta guardada')
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalled())
 })
@@ -229,7 +229,7 @@ it('refreshes server-rendered questionnaire state after recovering a failed turn
  render(<ChatView {...props} initialRecovery={null} initialMessages={[]} activeQuestionnaire={null} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: fixture.text } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- await screen.findByRole('button', { name: 'Reintentar el mismo mensaje' })
+ await screen.findByRole('button', { name: 'Volver a enviar el mensaje' })
  expect(fetch).toHaveBeenCalledTimes(1)
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalled())
 })
@@ -241,7 +241,7 @@ it('shows a newly loaded questionnaire after recovery refresh without losing the
  fixture.refresh.mockImplementationOnce(() => {
   view.rerender(<ChatView {...props} activeQuestionnaire={{ instanceId: 'quiz', status: 'proposed', definition: { code: 'PHQ9', name: 'Cuestionario recuperado' }, items: [{ id: '1', order_index: 1, prompt: 'Pregunta ficticia', options_json: [{ value: 0, label: 'No' }] }] }} />)
  })
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await screen.findByText('Respuesta guardada')
  await screen.findByText('PHQ-9 — Cómo te has sentido estas 2 últimas semanas')
  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Borrador siguiente')
@@ -258,24 +258,24 @@ it('refreshes questionnaire state when polling changes a generating turn into a 
  // The first reconciliation was still generating. Before its next poll the
  // provider can create a questionnaire and the turn can subsequently fail.
  render(<ChatView {...props} initialRecovery={generating} activeQuestionnaire={null} />)
- await screen.findByRole('button', { name: 'Reintentar el mismo mensaje' }, { timeout: 3000 })
+ await screen.findByRole('button', { name: 'Volver a enviar el mensaje' }, { timeout: 3000 })
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalled())
 })
 it('refreshes once for a valid generating snapshot, then again when it settles without looping', async () => {
  fixture.generating = 'waiting'
  const generating = { ...recovery, status: 'generating' as const, canRetry: false, leaseUntil: new Date(Date.now() + 60_000).toISOString() }
  render(<ChatView {...props} initialRecovery={generating} activeQuestionnaire={null} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalledTimes(1))
  const callsAfterFirst = fixture.rpcCalls
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.rpcCalls).toBeGreaterThanOrEqual(callsAfterFirst + 2))
  expect(fixture.refresh).toHaveBeenCalledTimes(1)
  fixture.generating = null
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalledTimes(2))
  const callsAfterSettled = fixture.rpcCalls
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.rpcCalls).toBeGreaterThanOrEqual(callsAfterSettled + 2))
  expect(fixture.refresh).toHaveBeenCalledTimes(2)
 })
@@ -284,9 +284,9 @@ it('does not apply an old completed receipt after an urgent response', async () 
  const generating = { ...recovery, status: 'generating' as const, canRetry: false, leaseUntil: new Date(Date.now() + 60_000).toISOString() }
  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => reply()))
  render(<ChatView {...props} initialRecovery={generating} activeQuestionnaire={null} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Voy a matarme ahora' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await screen.findByText('Respuesta guardada')
@@ -299,10 +299,10 @@ it('refreshes again after a retryable generating snapshot later becomes failed',
  fixture.generating = 'retryable'
  const generating = { ...recovery, status: 'generating' as const, canRetry: true, leaseUntil: new Date(Date.now() - 1000).toISOString() }
  render(<ChatView {...props} initialRecovery={generating} activeQuestionnaire={null} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalledTimes(1))
  fixture.generating = null
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.refresh).toHaveBeenCalledTimes(2))
 })
 it('refreshes only once per waiting, retryable and settled recovery phase', async () => {
@@ -311,7 +311,7 @@ it('refreshes only once per waiting, retryable and settled recovery phase', asyn
  render(<ChatView {...props} initialRecovery={generating} activeQuestionnaire={null} />)
  const check = async () => {
   const before = fixture.rpcCalls
-  fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
   await waitFor(() => expect(fixture.rpcCalls).toBeGreaterThanOrEqual(before + 2))
   await act(async () => { await Promise.resolve(); await Promise.resolve() })
  }
@@ -330,17 +330,17 @@ it('explains an uncertain retryable turn while preserving the same retry, draft 
  const fetch = vi.fn().mockImplementation(async () => { fixture.generating = null; return reply() }); vi.stubGlobal('fetch', fetch)
  render(<ChatView {...props} initialRecovery={generating} />)
 
- const notice = screen.getByText(/no (?:podemos|se puede) confirmar.*cómo terminó el turno/i)
+ const notice = screen.getByText(/Aún no sabemos si tu último mensaje recibió respuesta/i)
  expect(notice.getAttribute('role')).toBe('status')
  expect(notice.getAttribute('aria-live')).toBe('polite')
  expect(notice.textContent).not.toMatch(/no se (?:guardó|registró)|ningún cambio/i)
- expect(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Enviar un aviso urgente' })).toBeTruthy()
  expect(screen.getByRole('link', { name: /Línea 024/i })).toBeTruthy()
  expect(screen.getByRole('link', { name: /emergencias/i })).toBeTruthy()
  const draft = screen.getByRole('textbox') as HTMLTextAreaElement
  fireEvent.change(draft, { target: { value: 'Borrador siguiente' } })
 
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await screen.findByText('Respuesta guardada')
  const body = JSON.parse(fetch.mock.calls[0][1].body)
  expect(body.requestId).toBe('retry-original')
@@ -353,7 +353,7 @@ it('allows typing during screening and while submitted, with an accessible urgen
  const input = screen.getByRole('textbox') as HTMLTextAreaElement
  expect(input.disabled).toBe(false)
  fireEvent.change(input, { target: { value: 'Voy a matarme' } })
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.click(screen.getAllByRole('button', { name: 'Enviar' }).find(button => !(button as HTMLButtonElement).disabled)!)
  await screen.findByText('Respuesta guardada')
  expect(JSON.parse(fetch.mock.calls[0][1].body).requestId).not.toBe('retry-original')
@@ -362,33 +362,33 @@ it('external close after transport error rehydrates closed UI without retry', as
  fixture.closed = true
  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('closed', { status: 422 })))
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await waitFor(() => expect(screen.getAllByText(/La sesión ha terminado/).length).toBeGreaterThan(0))
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
  expect(fixture.refresh).not.toHaveBeenCalled()
 })
 it('recovers an authenticated closed session even when receipt lookup fails', async () => {
  fixture.closed = true; fixture.failReceipt = true
  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('connection lost', { status: 503 })))
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await waitFor(() => expect(screen.getAllByText(/La sesión ha terminado/).length).toBeGreaterThan(0))
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
 })
 it('recovers the persisted final answer when the server closed but its HTTP response was lost', async () => {
  fixture.closed = true; fixture.replied = true
  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('connection lost', { status: 503 })))
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await screen.findByText('Respuesta guardada')
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
  expect(fixture.refresh).not.toHaveBeenCalled()
 })
 it('an exhausted turn exposes a non-retryable state and an urgent exit', () => {
  render(<ChatView {...props} initialRecovery={{ ...recovery, canRetry: false }} />)
- expect(screen.getByText(/No se puede reintentar/)).toBeTruthy()
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
- expect(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' })).toBeTruthy()
+ expect(screen.getByText(/ya no se puede volver a enviar/)).toBeTruthy()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
+ expect(screen.getByRole('button', { name: 'Enviar un aviso urgente' })).toBeTruthy()
 })
 
 it('does not announce a definitive outcome while a lost response is still being checked', async () => {
@@ -411,12 +411,12 @@ it('does not announce a definitive outcome while a lost response is still being 
  await act(async () => { loseResponse() })
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  expect(input.value).toBe('Borrador siguiente')
- expect(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Enviar un aviso urgente' })).toBeTruthy()
  expect(screen.getByRole('link', { name: /Línea 024/i })).toBeTruthy()
  expect(screen.getByRole('link', { name: /emergencias/i })).toBeTruthy()
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
  expect(screen.queryByText(/No se completó la respuesta/i)).toBeNull()
- expect(screen.queryByText(/No se puede reintentar este turno/i)).toBeNull()
+ expect(screen.queryByText(/Este mensaje ya no se puede volver a enviar/i)).toBeNull()
  expect(screen.queryByText(/turno guardado/i)).toBeNull()
  const notice = screen.getByText(/(?:estamos|seguimos) comprobando/i)
  expect(notice.getAttribute('role')).toBe('status')
@@ -447,16 +447,16 @@ it('keeps the outcome unconfirmed when recovery fails and allows checking again'
  await act(async () => { loseResponse() })
  await screen.findByText(/No se pudo comprobar el estado/i)
  expect(input.value).toBe('Borrador siguiente')
- expect(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Enviar un aviso urgente' })).toBeTruthy()
  expect(screen.getByRole('link', { name: /Línea 024/i })).toBeTruthy()
  expect(screen.getByRole('link', { name: /emergencias/i })).toBeTruthy()
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
  expect(screen.queryByText(/No se completó la respuesta/i)).toBeNull()
- expect(screen.queryByText(/No se puede reintentar este turno/i)).toBeNull()
+ expect(screen.queryByText(/Este mensaje ya no se puede volver a enviar/i)).toBeNull()
  expect(screen.queryByText(/turno guardado/i)).toBeNull()
 
  fixture.failRecoveryRpc = false
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await screen.findByText('Respuesta guardada')
  expect(fetch).toHaveBeenCalledTimes(1)
  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Borrador siguiente')
@@ -469,9 +469,9 @@ it('keeps uncertainty when recovery has no pending turn but shows an assistant a
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Mi texto original' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await screen.findByText('Respuesta guardada')
- expect(screen.getByText(/no (?:podemos|se puede) confirmar.*cómo terminó el turno/i)).toBeTruthy()
+ expect(screen.getByText(/Aún no sabemos si tu último mensaje recibió respuesta/i)).toBeTruthy()
  expect(screen.queryByText(/No se completó la respuesta/i)).toBeNull()
- expect(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
  expect(fetch).toHaveBeenCalledTimes(1)
 })
 
@@ -482,8 +482,8 @@ it.each([false, true])('keeps exact replay when completed response visibility is
  render(<ChatView {...props} initialRecovery={null} initialMessages={[]} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Mi texto original' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- expect(await screen.findByText(/turno guardado.*no.*confirm.*respuesta/i)).toBeTruthy()
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ expect(await screen.findByText(/tiene respuesta, pero no se ha cargado/i)).toBeTruthy()
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
  expect(JSON.parse(fetch.mock.calls[1][1].body).requestId).toBe(JSON.parse(fetch.mock.calls[0][1].body).requestId)
 })
@@ -494,7 +494,7 @@ it('keeps a newer server recovery even when the old attempt completed', async ()
  render(<ChatView {...props} initialRecovery={null} initialMessages={[]} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Mi texto original' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- expect(await screen.findByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeTruthy()
+ expect(await screen.findByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
 })
 
 it('keeps an idempotent retry when recovery has no pending turn and admission is unconfirmed', async () => {
@@ -505,8 +505,8 @@ it('keeps an idempotent retry when recovery has no pending turn and admission is
  render(<ChatView {...props} initialRecovery={null} initialMessages={[]} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Mi texto original' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- const retry = await screen.findByRole('button', { name: 'Reintentar el mismo mensaje' })
- expect(screen.getByText(/no (?:podemos|se puede) confirmar.*cómo terminó el turno/i)).toBeTruthy()
+ const retry = await screen.findByRole('button', { name: 'Volver a enviar el mensaje' })
+ expect(screen.getByText(/Aún no sabemos si tu último mensaje recibió respuesta/i)).toBeTruthy()
  const original = JSON.parse(fetch.mock.calls[0][1].body)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Borrador siguiente' } })
  fireEvent.click(retry)
@@ -526,7 +526,7 @@ it('clears an old recovery alert after urgent success without hiding a later rea
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Mi texto original' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await screen.findByText(/No se pudo comprobar el estado/i)
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Voy a matarme ahora' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await screen.findByText('Respuesta guardada')
@@ -539,7 +539,7 @@ it('clears an old recovery alert after urgent success without hiding a later rea
  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Borrador siguiente')
 
  fixture.failRecoveryRpc = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await screen.findByText(/No se pudo comprobar el estado/i)
  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Borrador siguiente')
 })
@@ -550,9 +550,9 @@ it('transport failure before admission retains the original retry ID and text', 
  render(<ChatView {...props} initialRecovery={null} initialMessages={[]} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Nuevo texto conservado' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- await screen.findByRole('button', { name: 'Reintentar el mismo mensaje' })
+ await screen.findByRole('button', { name: 'Volver a enviar el mensaje' })
  const original = JSON.parse(fetch.mock.calls[0][1].body)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await screen.findByText('Respuesta guardada')
  const retry = JSON.parse(fetch.mock.calls[1][1].body)
  expect(retry.requestId).toBe(original.requestId); expect(retry.messages[0].parts[0].text).toBe('Nuevo texto conservado')
@@ -564,7 +564,7 @@ it('stopping an actual outstanding request keeps the urgent exit open and preser
  fireEvent.change(input, { target: { value: 'Hola pendiente' } }); fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await screen.findByText(/Esperando respuesta/)
  fireEvent.change(input, { target: { value: 'Voy a matarme' } })
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  await waitFor(() => expect(screen.getByText(/Escribe con claridad que necesitas ayuda ahora/)).toBeTruthy())
  const urgentNotice = screen.getByText(/Escribe con claridad que necesitas ayuda ahora/).textContent ?? ''
  expect(urgentNotice).toMatch(/ayuda inmediata/)
@@ -577,48 +577,48 @@ it('a delayed old snapshot cannot overwrite a newer urgent response', async () =
  fixture.holdNextMessages = true
  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => reply()))
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Voy a matarme ahora' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await screen.findByText('Respuesta guardada')
- await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull())
+ await waitFor(() => expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull())
  await act(async () => { fixture.releases.shift()!() })
  expect(screen.getByText('Respuesta guardada')).toBeTruthy()
  expect(screen.getByText('Voy a matarme ahora')).toBeTruthy()
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
  expect(fixture.refresh).not.toHaveBeenCalled()
 })
 it('a delayed old snapshot cannot overwrite a successful retry', async () => {
  fixture.holdNextMessages = true
  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => reply()))
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await screen.findByText('Respuesta guardada')
- await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull())
+ await waitFor(() => expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull())
  await act(async () => { fixture.releases.shift()!() })
  expect(screen.getByText('Respuesta guardada')).toBeTruthy()
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
 })
 it('only the newest manual check can apply its snapshot', async () => {
  fixture.holdNextMessages = true
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  fixture.failed = false; fixture.replied = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await screen.findByText('Respuesta guardada')
  await act(async () => { fixture.releases.shift()!() })
  expect(screen.getByText('Respuesta guardada')).toBeTruthy()
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
 })
 it('a snapshot from a previous session cannot update a new session', async () => {
  fixture.holdNextMessages = true
  const view = render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  view.rerender(<ChatView {...props} sessionId="new-session" initialRecovery={null} initialMessages={[{ id: 'new-message', role: 'assistant', parts: [{ type: 'text', text: 'Nueva sesión' }] }]} />)
  await screen.findByText('Nueva sesión')
@@ -629,7 +629,7 @@ it('a snapshot from a previous session cannot update a new session', async () =>
 it('an unmounted recovery cannot refresh after a late closed snapshot', async () => {
  fixture.closed = true; fixture.holdNextSession = true
  const view = render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  view.unmount()
  await act(async () => { fixture.releases.shift()!() })
@@ -641,15 +641,15 @@ it('manual recovery during retry does not cancel successful completion or block 
  const fetch = vi.fn().mockImplementationOnce(() => new Promise<Response>(resolve => { finish = () => resolve(reply()) })).mockImplementation(async () => reply('next-assistant'))
  vi.stubGlobal('fetch', fetch)
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await waitFor(() => expect(finish).toBeTypeOf('function'))
  fixture.holdNextMessages = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  await act(async () => { fixture.releases.shift()!() })
  await act(async () => { finish() })
  await screen.findByText('Respuesta guardada')
- await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull())
+ await waitFor(() => expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull())
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Un mensaje nuevo normal' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
@@ -660,17 +660,17 @@ it('retry completion invalidates a manual snapshot started during its pending tr
  let finish!: () => void
  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => new Promise<Response>(resolve => { finish = () => resolve(reply()) })))
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await waitFor(() => expect(finish).toBeTypeOf('function'))
  fixture.holdNextMessages = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  await act(async () => { finish() })
  await screen.findByText('Respuesta guardada')
- await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull())
+ await waitFor(() => expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull())
  await act(async () => { fixture.releases.shift()!() })
  expect(screen.getByText('Respuesta guardada')).toBeTruthy()
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
 })
 it('normal send completion survives an in-flight manual snapshot and clears its draft', async () => {
  fixture.failed = false; fixture.text = 'Mensaje normal pendiente'
@@ -681,7 +681,7 @@ it('normal send completion survives an in-flight manual snapshot and clears its 
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await waitFor(() => expect(finish).toBeTypeOf('function'))
  fixture.holdNextMessages = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  await act(async () => { finish() })
  await screen.findByText('Respuesta guardada')
@@ -695,10 +695,10 @@ it('ignores an older deferred recovery snapshot after a newer read completes', a
  fixture.holdNextMessages = true
  render(<ChatView {...props} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Borrador B' } })
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  fixture.replied = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await screen.findByText('Respuesta guardada')
  await act(async () => { fixture.releases.shift()!() })
  expect(screen.getByText('Respuesta guardada')).toBeTruthy()
@@ -716,7 +716,7 @@ it('does not replace an in-flight optimistic message with an older open snapshot
  await screen.findByText(/Esperando respuesta/)
  fireEvent.change(input, { target: { value: 'Borrador B' } })
  fixture.holdNextMessages = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  await act(async () => { fixture.releases.shift()!() })
  expect(screen.getByText('Mensaje A en curso')).toBeTruthy()
@@ -731,13 +731,13 @@ it('keeps an in-flight urgent message and the later draft when a closed snapshot
  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => new Promise<Response>(resolve => { finish = () => resolve(reply()) })))
  render(<ChatView {...props} initialMessages={[]} />)
  const input = screen.getByRole('textbox') as HTMLTextAreaElement
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(input, { target: { value: 'Señal A' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await waitFor(() => expect(finish).toBeTypeOf('function'))
  fireEvent.change(input, { target: { value: 'Borrador B' } })
  fixture.closed = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await screen.findAllByText(/La sesión ha terminado/)
  expect(screen.getAllByText('Señal A')).toHaveLength(2)
  const draft = screen.getByRole('textbox', { name: 'Borrador sin enviar' }) as HTMLTextAreaElement
@@ -758,13 +758,13 @@ it('retries an uncertain urgent signal with the same request ID and preserves th
  vi.stubGlobal('fetch', fetch)
  render(<ChatView {...props} initialMessages={[]} />)
  const input = screen.getByRole('textbox') as HTMLTextAreaElement
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(input, { target: { value: 'Señal A que no se debe perder' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await screen.findByText(/No hemos podido confirmar/i)
  fireEvent.change(input, { target: { value: 'Borrador B' } })
  const firstRequest = JSON.parse(fetch.mock.calls[0][1].body).requestId
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar la misma señal guardada' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar' }))
  await screen.findByText('Respuesta guardada')
  const replay = JSON.parse(fetch.mock.calls[1][1].body)
  expect(replay.requestId).toBe(firstRequest)
@@ -778,17 +778,17 @@ it('keeps an uncertain message copyable after closure without offering a new sen
  vi.stubGlobal('fetch', fetch)
  render(<ChatView {...props} initialMessages={[]} />)
  const input = screen.getByRole('textbox', { name: 'Mensaje para Serenia' }) as HTMLTextAreaElement
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(input, { target: { value: 'Señal A que debe conservarse' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- await screen.findByText(/No hemos podido confirmar el envío/i)
+ await screen.findByText(/No hemos podido confirmar que tu mensaje haya llegado/i)
  fireEvent.change(input, { target: { value: 'Borrador B' } })
  fixture.closed = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await screen.findAllByText(/La sesión ha terminado/)
  expect((screen.getByRole('textbox', { name: 'Mensaje pendiente 1' }) as HTMLTextAreaElement).value).toBe('Señal A que debe conservarse')
  expect((screen.getByRole('textbox', { name: 'Borrador sin enviar' }) as HTMLTextAreaElement).value).toBe('Borrador B')
- expect(screen.queryByRole('button', { name: 'Reintentar la misma señal guardada' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar' })).toBeNull()
  expect(fetch).toHaveBeenCalledTimes(1)
 })
 
@@ -798,10 +798,10 @@ it('clears retrying when its transport ends even while a recovery read is still 
  const fetch = vi.fn().mockImplementation(async () => reply('retry-answer'))
  vi.stubGlobal('fetch', fetch)
  render(<ChatView {...props} />)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  expect(screen.queryByText(/Reintentando el mismo turno guardado/i)).toBeNull()
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  const input = screen.getByRole('textbox', { name: 'Mensaje para Serenia' }) as HTMLTextAreaElement
  fireEvent.change(input, { target: { value: 'Señal urgente nueva' } })
  await waitFor(() => expect((screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement).disabled).toBe(false))
@@ -820,13 +820,13 @@ it('does not carry an earlier 422 into a later request that fails before receivi
  const input = screen.getByRole('textbox') as HTMLTextAreaElement
  fireEvent.change(input, { target: { value: 'Primer intento' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- await screen.findByText(/No se puede reintentar este turno/)
+ await screen.findByText(/Este mensaje ya no se puede volver a enviar/)
  expect(screen.queryByText(/El servidor no admitió este mensaje/i)).toBeNull()
- expect(screen.getByText(/No hemos podido confirmar el envío/i)).toBeTruthy()
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ expect(screen.getByText(/No hemos podido confirmar que tu mensaje haya llegado/i)).toBeTruthy()
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(input, { target: { value: 'Señal posterior' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- await screen.findByText(/Puedes reintentar el mismo mensaje/i)
+ await screen.findByText(/Puedes volver a enviarlo/i)
  expect(fetch).toHaveBeenCalledTimes(2)
 })
 
@@ -843,14 +843,14 @@ it('removes the local copy only after its completed receipt has a visible saved 
  })
  vi.stubGlobal('fetch', fetch)
  render(<ChatView {...props} initialMessages={[]} />)
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Señal A completada' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await screen.findByText('Respuesta guardada')
  expect(fixture.receiptRequestId).toBe(JSON.parse(fetch.mock.calls[0][1].body).requestId)
  expect(screen.queryByText(/Tu turno guardado terminó/i)).toBeNull()
- expect(screen.queryByRole('button', { name: 'Reintentar la misma señal guardada' })).toBeNull()
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
  expect(screen.getAllByText('Señal A completada')).toHaveLength(1)
 })
 
@@ -862,16 +862,16 @@ it('keeps an uncertain local message when its completed receipt is absent from t
  vi.stubGlobal('fetch', fetch)
 
  render(<ChatView {...props} initialMessages={[]} />)
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Señal A aún no conciliada' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
 
- await screen.findByText(/No hemos podido confirmar el envío/i)
+ await screen.findByText(/No hemos podido confirmar que tu mensaje haya llegado/i)
  await screen.findByText('Otro mensaje guardado')
  const submittedRequestId = JSON.parse(fetch.mock.calls[0][1].body).requestId
  await waitFor(() => expect(fixture.receiptRequestId).toBe(submittedRequestId))
  expect(screen.getByText('Señal A aún no conciliada')).toBeTruthy()
- expect(screen.getByRole('button', { name: 'Reintentar la misma señal guardada' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Volver a enviar' })).toBeTruthy()
 })
 
 it('replays completed A by its persisted message ID while preserving pending B and the next draft', async () => {
@@ -892,25 +892,25 @@ it('replays completed A by its persisted message ID while preserving pending B a
  vi.stubGlobal('fetch', fetch)
  const view = render(<ChatView {...props} initialRecovery={recoveryB} initialMessages={[{ id: recoveryB.userMessageId, role: 'user', parts: [{ type: 'text', text: recoveryB.text }] }]} />)
  const input = screen.getByRole('textbox', { name: 'Mensaje para Serenia' }) as HTMLTextAreaElement
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(input, { target: { value: 'Señal A incierta' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- await screen.findByText(/No hemos podido confirmar el envío/i)
+ await screen.findByText(/No hemos podido confirmar que tu mensaje haya llegado/i)
  const firstRequestId = JSON.parse(fetch.mock.calls[0][1].body).requestId
  await waitFor(() => {
   expect(fixture.receiptRequestId).toBe(firstRequestId)
-  expect((screen.getByRole('button', { name: 'Reintentar la misma señal guardada' }) as HTMLButtonElement).disabled).toBe(false)
+  expect((screen.getByRole('button', { name: 'Volver a enviar' }) as HTMLButtonElement).disabled).toBe(false)
  })
  fireEvent.change(input, { target: { value: 'Borrador siguiente' } })
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar la misma señal guardada' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar' }))
  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
  expect(screen.getAllByText('Señal A incierta')).toHaveLength(1)
  const transcript = view.container.querySelector('.flex-1.space-y-3.overflow-y-auto')!
  await act(async () => { finishReplay(reply('assistant-a-replayed')) })
- await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar la misma señal guardada' })).toBeNull())
+ await waitFor(() => expect(screen.queryByRole('button', { name: 'Volver a enviar' })).toBeNull())
  const transcriptTexts = Array.from(transcript.querySelectorAll('span.whitespace-pre-wrap')).map(node => node.textContent)
  expect(transcriptTexts.at(-1)).toBe('Turno B pendiente')
- expect(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' })).toBeTruthy()
  expect(screen.getAllByText('Señal A incierta')).toHaveLength(1)
  expect(screen.getByText('Turno B pendiente')).toBeTruthy()
  expect(input.value).toBe('Borrador siguiente')
@@ -928,7 +928,7 @@ it('waits to redirect from a crisis close while uncertain text can still be copi
  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard }))
  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('temporarily unavailable', { status: 503 })))
  render(<ChatView {...props} initialMessages={[]} />)
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Señal A por confirmar' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await act(async () => { for (let i = 0; i < 12; i++) await Promise.resolve() })
@@ -957,26 +957,26 @@ it('keeps pending B safe when replay A succeeds but its follow-up read fails', a
  vi.stubGlobal('fetch', fetch)
  render(<ChatView {...props} initialRecovery={recoveryB} initialMessages={[{ id: recoveryB.userMessageId, role: 'user', parts: [{ type: 'text', text: recoveryB.text }] }]} />)
  const input = screen.getByRole('textbox', { name: 'Mensaje para Serenia' }) as HTMLTextAreaElement
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(input, { target: { value: 'Señal A incierta' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- await screen.findByText(/No hemos podido confirmar el envío/i)
+ await screen.findByText(/No hemos podido confirmar que tu mensaje haya llegado/i)
  const firstRequestId = JSON.parse(fetch.mock.calls[0][1].body).requestId
  await waitFor(() => {
   expect(fixture.receiptRequestId).toBe(firstRequestId)
-  expect((screen.getByRole('button', { name: 'Reintentar la misma señal guardada' }) as HTMLButtonElement).disabled).toBe(false)
+  expect((screen.getByRole('button', { name: 'Volver a enviar' }) as HTMLButtonElement).disabled).toBe(false)
  })
  fireEvent.change(input, { target: { value: 'Borrador B' } })
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar la misma señal guardada' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar' }))
  await screen.findByText('Respuesta guardada')
  await screen.findByText(/No se pudo comprobar el estado/i)
- expect(screen.getByRole('button', { name: 'Comprobar y resolver turno pendiente' })).toBeTruthy()
+ expect(screen.getByRole('button', { name: 'Desbloquear el mensaje pendiente' })).toBeTruthy()
  expect(screen.getByText('Turno B pendiente')).toBeTruthy()
  expect(input.value).toBe('Borrador B')
  fireEvent.change(input, { target: { value: 'Turno C ordinario' } })
  expect((screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement).disabled).toBe(true)
  expect(fetch).toHaveBeenCalledTimes(2)
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(input, { target: { value: 'Nueva señal urgente' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
@@ -992,13 +992,13 @@ it('keeps an interrupted receipt copyable without offering another replay', asyn
  const input = screen.getByRole('textbox') as HTMLTextAreaElement
  fireEvent.change(input, { target: { value: 'Texto A interrumpido' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- await screen.findByText(/No hemos podido confirmar el envío/i)
+ await screen.findByText(/No hemos podido confirmar que tu mensaje haya llegado/i)
  const requestId = JSON.parse(fetch.mock.calls[0][1].body).requestId
  await waitFor(() => expect(fixture.receiptRequestId).toBe(requestId))
- expect(screen.getAllByText(/El texto pendiente solo sigue en esta pantalla\. Cópialo antes de recargar o salir\./i)).toHaveLength(2)
+ expect(screen.getAllByText(/Este texto solo se conserva en esta pantalla: cópialo si vas a recargar o salir\./i)).toHaveLength(1)
  expect(screen.getByRole('button', { name: 'Copiar texto' })).toBeTruthy()
- expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
- expect(screen.queryByRole('button', { name: 'Reintentar la misma señal guardada' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar' })).toBeNull()
  expect(screen.getAllByText('Texto A interrumpido')).toHaveLength(2)
 })
 
@@ -1022,9 +1022,9 @@ it('lets a stopped ordinary turn check its exact receipt and reconcile a saved a
   { id: persistedAId, role: 'user', parts: [{ type: 'text', text: 'Turno A ordinario' }] },
   { id: 'assistant-a', role: 'assistant', parts: [{ type: 'text', text: 'Respuesta guardada' }] },
  ]
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  await waitFor(() => expect(fetchSignal?.aborted).toBe(true))
- const checkButton = await screen.findByRole('button', { name: 'Comprobar estado guardado' })
+ const checkButton = await screen.findByRole('button', { name: 'Comprobar de nuevo' })
  fireEvent.click(checkButton)
  await screen.findByText('Respuesta guardada')
  await waitFor(() => expect(fixture.receiptRequestId).toBe(requestId))
@@ -1045,7 +1045,7 @@ it('re-reads the closed transcript after a discarded snapshot races an active se
  await waitFor(() => expect(finish).toBeTypeOf('function'))
  fireEvent.change(input, { target: { value: 'Borrador siguiente' } })
  fixture.closed = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await screen.findAllByText('La sesión ha terminado.')
  fixture.messageRows = [
   { id: 'user-a', role: 'user', parts: [{ type: 'text', text: 'Turno A en curso' }] },
@@ -1069,9 +1069,9 @@ it('applies A receipt while B is the latest submission without getting stuck che
  const input = screen.getByRole('textbox') as HTMLTextAreaElement
  fireEvent.change(input, { target: { value: 'Señal A incierta' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
- await screen.findByText(/No hemos podido confirmar el envío/i)
+ await screen.findByText(/No hemos podido confirmar que tu mensaje haya llegado/i)
  const requestA = JSON.parse(fetch.mock.calls[0][1].body).requestId
- fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
  fireEvent.change(input, { target: { value: 'Señal B incierta' } })
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
@@ -1086,7 +1086,7 @@ it('applies A receipt while B is the latest submission without getting stuck che
   { id: 'assistant-a-canonical', role: 'assistant', parts: [{ type: 'text', text: 'Respuesta A canónica' }] },
   { id: recoveryB.userMessageId, role: 'user', parts: [{ type: 'text', text: recoveryB.text }] },
  ]
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.receiptRequestId).toBe(requestA))
  await screen.findByText('Respuesta A canónica')
  expect(screen.getAllByText('Señal B incierta')).toHaveLength(1)
@@ -1107,7 +1107,7 @@ it('re-reads closed history when the first closed snapshot resolves after the se
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await waitFor(() => expect(finish).toBeTypeOf('function'))
  fixture.closed = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  await act(async () => { finish() })
  await screen.findByText('Respuesta guardada')
@@ -1136,7 +1136,7 @@ it('waits for the active transport before retrying a deferred closed-history rea
  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
  await waitFor(() => expect(finish).toBeTypeOf('function'))
  fixture.closed = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  await waitFor(() => expect(fixture.releases).toHaveLength(1))
  const readsBeforeRelease = fixture.messageReads
  await act(async () => { fixture.releases.shift()!(); await Promise.resolve() })
@@ -1167,7 +1167,7 @@ it('uses the server clock even when the browser wall clock is a day ahead', asyn
 it('allows retrying the same accepted turn after the displayed deadline', async () => {
  const fetch = vi.fn().mockImplementation(async () => reply()); vi.stubGlobal('fetch', fetch)
  render(<ChatView {...props} expiresAt={new Date(Date.now()-1000)} />)
- const button = screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }) as HTMLButtonElement
+ const button = screen.getByRole('button', { name: 'Volver a enviar el mensaje' }) as HTMLButtonElement
  expect(button.disabled).toBe(false)
  fireEvent.click(button); await screen.findByText('Respuesta guardada')
  expect(JSON.parse(fetch.mock.calls[0][1].body).requestId).toBe('retry-original')
@@ -1176,7 +1176,7 @@ it('keeps an unsent draft when a saved external closure arrives', async () => {
  render(<ChatView {...props} />)
  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Un detalle que todavía no he enviado' } })
  fixture.closed = true
- fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
  const draft = await screen.findByRole('textbox', { name: 'Borrador sin enviar' }) as HTMLTextAreaElement
  expect(draft.value).toBe('Un detalle que todavía no he enviado'); expect(draft.readOnly).toBe(true)
  expect(fixture.refresh).not.toHaveBeenCalled()
@@ -1220,11 +1220,11 @@ it.each(['', 'Una idea posterior', 'Mi texto original'])('separates sent A from 
  fireEvent.change(input, { target: { value: nextDraft } })
  fixture.failed = true
  await act(async () => { fail() })
- await screen.findByRole('button', { name: 'Reintentar el mismo mensaje' })
+ await screen.findByRole('button', { name: 'Volver a enviar el mensaje' })
  expect(input.value).toBe(nextDraft)
- fireEvent.click(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' }))
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a enviar el mensaje' }))
  await screen.findByText('Respuesta guardada')
- await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull())
+ await waitFor(() => expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull())
  expect(input.value).toBe(nextDraft)
  expect(screen.getAllByText('Mi texto original', { selector: 'span' })).toHaveLength(1)
  expect(JSON.parse(fetch.mock.calls[1][1].body).requestId).toBe(JSON.parse(fetch.mock.calls[0][1].body).requestId)
@@ -1236,4 +1236,42 @@ it.each(['', 'Una idea posterior', 'Mi texto original'])('separates sent A from 
   expect(next.requestId).not.toBe(JSON.parse(fetch.mock.calls[0][1].body).requestId)
   expect(next.messages[0].parts[0].text).toBe(nextDraft)
  }
+})
+
+it('lets the patient close an unconfirmed-send notice', async () => {
+ fixture.failed = false; fixture.omitUser = true; fixture.receipt = 'missing'
+ const fetch = vi.fn().mockResolvedValue(new Response('temporarily unavailable', { status: 503 }))
+ vi.stubGlobal('fetch', fetch)
+ render(<ChatView {...props} initialRecovery={null} initialMessages={[]} />)
+ fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Mensaje que no llegó' } })
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+ await screen.findByText(/No hemos podido confirmar que tu mensaje haya llegado/i)
+ fireEvent.click(screen.getByRole('button', { name: 'Cerrar aviso del mensaje «Mensaje que no llegó»' }))
+ expect(screen.queryByText(/No hemos podido confirmar que tu mensaje haya llegado/i)).toBeNull()
+ expect(screen.queryByRole('button', { name: 'Copiar texto' })).toBeNull()
+})
+
+it('lets the patient leave urgent mode without sending anything', async () => {
+ render(<ChatView {...props} />)
+ expect(screen.getByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
+ expect(screen.getByText(/necesito ayuda inmediata/)).toBeTruthy()
+ expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
+ fireEvent.click(screen.getByRole('button', { name: 'No es urgente, volver' }))
+ expect(screen.queryByText(/necesito ayuda inmediata/)).toBeNull()
+ expect(screen.getByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
+})
+
+it('never offers to close the notice of an unconfirmed urgent message', async () => {
+ fixture.failed = false; fixture.omitUser = true; fixture.receipt = 'missing'
+ const fetch = vi.fn().mockResolvedValue(new Response('temporarily unavailable', { status: 503 }))
+ vi.stubGlobal('fetch', fetch)
+ render(<ChatView {...props} initialMessages={[]} />)
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
+ fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Necesito ayuda inmediata' } })
+ fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+ await screen.findByText(/No hemos podido confirmar que tu mensaje haya llegado/i)
+ await waitFor(() => expect(fixture.receiptRequestId).not.toBeNull())
+ expect(screen.queryByRole('button', { name: /Cerrar aviso/ })).toBeNull()
+ expect(screen.getByRole('button', { name: 'Copiar texto' })).toBeTruthy()
 })

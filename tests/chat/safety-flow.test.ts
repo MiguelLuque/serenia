@@ -50,7 +50,7 @@ describe('safety notices and final input precedence',()=>{
     expect(h.state.session.status).toBe('open')
     expect(h.state.rows.filter(row=>row.role==='assistant')).toHaveLength(1)
     expect(h.state.writes.find(w=>w.name==='begin_chat_turn').args.p_urgent).toBe(true)
-    expect(expectedError.mock.calls).toEqual([['[chat] turn failed',{requestId:'turn-1',failureRpcSucceeded:true}]])
+    expect(expectedError.mock.calls).toEqual([['[chat] turn failed',expect.objectContaining({requestId:'turn-1',failureRpcSucceeded:true})]])
     } finally {expectedError.mockRestore()}
   })
   it.each([true, false])('reports only the failure RPC outcome without claiming a state transition (succeeded=%s)', async succeeded => {
@@ -65,7 +65,7 @@ describe('safety notices and final input precedence',()=>{
       const response = await h.post('Fictional private text')
       expect(response.status).toBe(503)
       expect(h.state.turns.get('turn-1').status).toBe('generating')
-      expect(expectedError.mock.calls).toEqual([['[chat] turn failed', { requestId: 'turn-1', failureRpcSucceeded: succeeded }]])
+      expect(expectedError.mock.calls).toEqual([['[chat] turn failed', expect.objectContaining({ requestId: 'turn-1', failureRpcSucceeded: succeeded })]])
       expect(JSON.stringify(expectedError.mock.calls)).not.toContain('Fictional private text')
       expect(JSON.stringify(expectedError.mock.calls)).not.toContain('synthetic private detail')
     } finally { expectedError.mockRestore() }

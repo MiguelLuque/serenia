@@ -49,7 +49,7 @@ interface LocalSubmission {
 
 
 const CLOSE_ACTION_TIMEOUT_MS = 15_000
-const LOCAL_TEXT_COPY_WARNING = 'El texto pendiente solo sigue en esta pantalla. Cópialo antes de recargar o salir.'
+const LOCAL_TEXT_COPY_WARNING = 'Este texto solo se conserva en esta pantalla: cópialo si vas a recargar o salir.'
 
 function minutesRemaining(expiresAt: Date, now = Date.now()): number {
   return Math.max(0, Math.ceil((expiresAt.getTime() - now) / 60_000))
@@ -402,7 +402,7 @@ export function ChatView({
           transitionRef.current += 1
           closeUncertainRef.current = true
           setCloseUncertain(true)
-          setCloseNotice(`No se pudo confirmar el cierre; puede haberse completado. Comprueba el estado guardado antes de continuar. ${LOCAL_TEXT_COPY_WARNING} Si necesitas enviar una señal urgente, activa esa opción.`)
+          setCloseNotice(`No se pudo confirmar el cierre; puede haberse completado. Pulsa «Comprobar de nuevo» antes de continuar. ${LOCAL_TEXT_COPY_WARNING} Si necesitas ayuda inmediata, pulsa «Enviar un aviso urgente».`)
         }
         void closeRequest.then(() => {
           if (closeActionPendingRef.current === sessionId) closeActionPendingRef.current = null
@@ -425,7 +425,7 @@ export function ChatView({
           const confirmationChanged = closeConfirmation !== null && (closeConfirmation.requestId !== result.requestId || closeConfirmation.attempt !== result.attempt)
           setCloseConfirmation({ requestId: result.requestId, attempt: result.attempt })
           setCloseNotice(confirmationChanged
-            ? 'El turno pendiente ha cambiado desde la confirmación. Comprueba el estado guardado y confirma otra vez antes de terminar.'
+            ? 'Tu último mensaje ha cambiado desde la confirmación. Pulsa «Comprobar de nuevo» y confirma otra vez antes de terminar.'
             : 'El último mensaje está guardado, pero no hay una respuesta confirmada. Comprueba su estado y, si el reintento está disponible, repite el mismo mensaje. Para terminar sin respuesta, confirma de nuevo.')
         } else {
           setCloseConfirmation(null)
@@ -442,7 +442,7 @@ export function ChatView({
       if (isCurrentTransition(operation)) {
         closeUncertainRef.current = true
         setCloseUncertain(true)
-        setCloseNotice(`No se pudo confirmar el cierre; puede haberse completado. Comprueba el estado guardado antes de continuar. ${LOCAL_TEXT_COPY_WARNING}`)
+        setCloseNotice(`No se pudo confirmar el cierre; puede haberse completado. Pulsa «Comprobar de nuevo» antes de continuar. ${LOCAL_TEXT_COPY_WARNING}`)
       }
     } finally {
       if (lifecycleRef.current.mounted && lifecycleRef.current.sessionId === sessionId) setClosing(false)
@@ -551,7 +551,7 @@ export function ChatView({
     let completed = false
     try {
       const existing = messages.find(message => message.id === attempt.userMessageId || message.id === attempt.requestId)
-      const safetyPromptRequestId = localSubmissionsRef.current.find(item => item.requestId === attempt.requestId)?.safetyPromptRequestId
+      const safetyPromptRequestId = localSubmissionsRef.current.find(item => item.requestId === attempt.requestId)?.safetyPromptRequestId ?? latestSafetyPromptRequestId(messages)
       await sendMessage(existing ? { text: attempt.text, messageId: existing.id } : undefined, { body: { requestId: attempt.requestId, retryText: attempt.text, safetyPromptRequestId } })
       completed = isCurrentTransition(operation) && !failedRef.current && !cancelledRequestsRef.current.has(transport)
     } catch {
@@ -737,20 +737,20 @@ export function ChatView({
   const onlyWaiting = (status === 'submitted' || status === 'streaming') && !isTimeExpired && !closeUncertain && !closeConfirmation && !closeNotice && !recovery && !recoveryChecking && !localSubmissions.some(submission => submission.state !== 'sending')
   const unresolvedSubmission = localSubmissions.find(submission => submission.state === 'uncertain' || submission.state === 'interrupted')
   const recoveryStatus = recoveryChecking
-    ? recoveryError ? 'No hemos podido comprobar cómo terminó el turno. Puedes comprobar el estado de nuevo.' : 'Estamos comprobando cómo terminó el turno.'
-    : closeUncertain ? 'El cierre no está confirmado. Comprueba el estado guardado antes de continuar; puedes activar el envío urgente si lo necesitas.'
+    ? recoveryError ? 'No hemos podido comprobar si tu último mensaje recibió respuesta. Puedes comprobarlo de nuevo.' : 'Estamos comprobando si tu último mensaje recibió respuesta.'
+    : closeUncertain ? 'El cierre no está confirmado. Pulsa «Comprobar de nuevo» antes de continuar; si necesitas ayuda inmediata, puedes enviar un aviso urgente.'
     : recovery
       ? recovery.canRetry
-        ? receiptCompleted ? 'Tu turno guardado terminó, pero no podemos confirmar que la respuesta se muestre. Puedes recuperar el mismo mensaje.'
-          : recovery.status === 'generating' || recoveryUnconfirmed ? 'Aún no podemos confirmar cómo terminó el turno. Puedes reintentar el mismo mensaje.'
-          : 'Tu texto guardado está disponible en este turno. Puedes reintentarlo.'
+        ? receiptCompleted ? 'Tu último mensaje tiene respuesta, pero no se ha cargado. Puedes volver a enviarlo para verla.'
+          : recovery.status === 'generating' || recoveryUnconfirmed ? 'Aún no sabemos si tu último mensaje recibió respuesta. Puedes volver a enviarlo.'
+          : 'Tu último mensaje se guardó, pero no recibió respuesta. Puedes volver a enviarlo.'
         : recovery.status === 'generating' ? 'La respuesta sigue pendiente. Puedes escribir mientras esperas.'
-          : 'No se puede reintentar este turno. Puedes recargar o enviar una señal urgente nueva.'
+          : 'Este mensaje ya no se puede volver a enviar. Puedes recargar la página o enviar un aviso urgente.'
       : status === 'submitted' || status === 'streaming' ? 'Esperando respuesta. Puedes seguir escribiendo.'
         : unresolvedSubmission?.state === 'interrupted'
-          ? `${LOCAL_TEXT_COPY_WARNING} Comprueba el estado antes de continuar.`
-          : unresolvedSubmission ? `No hemos podido confirmar el envío. ${LOCAL_TEXT_COPY_WARNING} Comprueba el estado antes de continuar.`
-            : status === 'error' ? 'Estamos comprobando cómo terminó el turno.'
+          ? 'Puedes comprobar de nuevo si tu mensaje recibió respuesta.'
+          : unresolvedSubmission ? 'Puedes volver a enviar tu mensaje o comprobar de nuevo si llegó.'
+            : status === 'error' ? 'Estamos comprobando si tu último mensaje recibió respuesta.'
               : closeNotice ? isTimeExpired ? 'El tiempo se ha agotado; falta confirmar el cierre guardado.' : 'La sesión sigue activa; puedes continuar o terminar cuando quieras.'
                 : 'El contador indica el fin del tiempo; falta confirmar el cierre guardado.'
 
@@ -810,7 +810,7 @@ export function ChatView({
         </div>
       )}
       {closeNotice && <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-stone-800">{closeNotice}</p>}
-      {retrying && <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-stone-800">Reintentando el mismo turno guardado. Puedes seguir escribiendo mientras esperamos.</p>}
+      {retrying && <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-stone-800">Volviendo a enviar tu mensaje. Puedes seguir escribiendo mientras esperamos.</p>}
 
       <div ref={listRef} className="min-h-28 flex-1 space-y-3 overflow-y-auto px-1 py-2">
         {messages.length === 0 ? (
@@ -859,21 +859,33 @@ export function ChatView({
             {submission.state === 'sending'
               ? `Envío pendiente. ${LOCAL_TEXT_COPY_WARNING}`
               : submission.state === 'interrupted'
-                ? `El turno se interrumpió. ${LOCAL_TEXT_COPY_WARNING} Comprueba el estado antes de continuar.`
-              : `No hemos podido confirmar el envío. ${LOCAL_TEXT_COPY_WARNING} Comprueba el estado antes de volver a enviarlo.`}
+                ? `La respuesta se interrumpió. ${LOCAL_TEXT_COPY_WARNING}`
+              : `No hemos podido confirmar que tu mensaje haya llegado. ${LOCAL_TEXT_COPY_WARNING}`}
           </p>
           {isClosed
             ? <textarea aria-label={`Mensaje pendiente ${index + 1}`} value={submission.text} readOnly className="mt-2 block w-full rounded-lg border border-stone-300 bg-white p-2" />
             : <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{submission.text}</p>}
-          <button type="button" onClick={() => void copyLocalSubmission(submission)} className={`mt-2 ${secondaryActionClass}`}>
-            Copiar texto
-          </button>
-          {copiedSubmissionIds.includes(submission.requestId) && <p role="status" className="mt-1">Texto copiado al portapapeles.</p>}
-          {submission.state === 'uncertain' && !isClosed && (
-            <button type="button" disabled={closing || retrying || resolvingTurn || recoveryChecking || status === 'submitted' || status === 'streaming'} onClick={() => void send(submission.text, submission)} className={`mt-2 ml-2 ${primaryActionClass}`}>
-              Reintentar la misma señal guardada
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {/* The saved-turn panel below already offers the server retry for this same message. */}
+            {submission.state === 'uncertain' && !isClosed && !(recovery?.canRetry && recovery.requestId === submission.requestId && !urgentMode) && (
+              <button type="button" disabled={closing || retrying || resolvingTurn || recoveryChecking || status === 'submitted' || status === 'streaming'} onClick={() => void send(submission.text, submission)} className={primaryActionClass}>
+                Volver a enviar
+              </button>
+            )}
+            <button type="button" onClick={() => void copyLocalSubmission(submission)} className={secondaryActionClass}>
+              Copiar texto
             </button>
-          )}
+            {submission.state !== 'sending' && !isClosed && !submission.urgent && (
+              copiedSubmissionIds.includes(submission.requestId) ||
+              recovery?.text === submission.text ||
+              localSubmissions.some(other => other.requestId !== submission.requestId && other.text === submission.text)
+            ) && (
+              <button type="button" onClick={() => updateLocalSubmission(submission.requestId, null)} aria-label={`Cerrar aviso del mensaje «${submission.text.length > 40 ? `${submission.text.slice(0, 40)}…` : submission.text}»`} className={secondaryActionClass}>
+                Cerrar aviso
+              </button>
+            )}
+          </div>
+          {copiedSubmissionIds.includes(submission.requestId) && <p role="status" className="mt-1">Texto copiado al portapapeles.</p>}
         </section>
       ))}
 
@@ -892,19 +904,24 @@ export function ChatView({
         </div>
       ) : (
         <>
-          {isTimeExpired && <p role="status" className="rounded-xl bg-muted p-3 text-sm text-stone-800">Tiempo agotado para mensajes nuevos ordinarios. El borrador pendiente solo sigue en esta pantalla; cópialo antes de recargar o salir. Una respuesta ya aceptada puede terminar y puedes reintentar el mismo turno. Confirma el cierre cuando termine. Si necesitas comunicar una señal urgente nueva, activa el envío urgente. <UrgentHelpText lead={false} linkClassName="font-semibold underline underline-offset-2" /></p>}
+          {isTimeExpired && <p role="status" className="rounded-xl bg-muted p-3 text-sm text-stone-800">Tiempo agotado para mensajes nuevos ordinarios. El borrador pendiente solo sigue en esta pantalla; cópialo antes de recargar o salir. Si tu último mensaje está esperando respuesta, puede terminar y puedes volver a enviarlo. Confirma el cierre cuando termine. Si necesitas ayuda inmediata, pulsa «Enviar un aviso urgente». <UrgentHelpText lead={false} linkClassName="font-semibold underline underline-offset-2" /></p>}
           {(isTimeExpired || closeUncertain || closeConfirmation || closeNotice || recovery || recoveryChecking || status === 'error' || status === 'submitted' || status === 'streaming' || localSubmissions.some(submission => submission.state !== 'sending')) && <div role="group" aria-label="Estado del envío" className={`space-y-2.5 rounded-xl text-sm text-stone-800 ${onlyWaiting ? 'px-1' : 'bg-muted p-3'}`}>
             <p role="status" aria-live="polite" className={onlyWaiting ? 'text-muted-foreground' : 'font-medium'}>{recoveryStatus}</p>
-            {recovery?.canRetry && !recoveryChecking && !urgentMode && <button type="button" disabled={closing || retrying || resolvingTurn || status === 'submitted' || status === 'streaming'} onClick={() => void retry()} className={primaryActionClass}>Reintentar el mismo mensaje</button>}
-            {recovery?.attempt !== undefined && !urgentMode && <><p className="text-muted-foreground">Comprobar y resolver puede detener una respuesta pendiente que aún no se haya guardado.</p><button type="button" disabled={resolvingTurn || closing || retrying || status === 'submitted' || status === 'streaming'} onClick={() => void resolveTurn()} className={secondaryActionClass}>Comprobar y resolver turno pendiente</button></>}
+            {recovery?.canRetry && !recoveryChecking && !urgentMode && <button type="button" disabled={closing || retrying || resolvingTurn || status === 'submitted' || status === 'streaming'} onClick={() => void retry()} className={primaryActionClass}>Volver a enviar el mensaje</button>}
+            {recovery?.attempt !== undefined && !urgentMode && <><p className="text-muted-foreground">Desbloquearlo puede detener una respuesta que todavía no se haya guardado.</p><button type="button" disabled={resolvingTurn || closing || retrying || status === 'submitted' || status === 'streaming'} onClick={() => void resolveTurn()} className={secondaryActionClass}>Desbloquear el mensaje pendiente</button></>}
             {resolutionNotice && <p role="status">{resolutionNotice}</p>}
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={checkSavedState} className={secondaryActionClass}>Comprobar estado guardado</button>
+              <button type="button" onClick={checkSavedState} className={secondaryActionClass}>Comprobar de nuevo</button>
             </div>
-            <button type="button" onClick={interruptForUrgentSignal} className={`flex min-h-10 items-center justify-center rounded-lg border border-stone-400 bg-white px-3 font-medium text-stone-900 hover:bg-stone-50 ${onlyWaiting ? 'w-full sm:w-auto' : 'w-full'}`}>Interrumpir espera y enviar una señal urgente</button>
+            <button type="button" onClick={interruptForUrgentSignal} className={`flex min-h-10 items-center justify-center rounded-lg border border-stone-400 bg-white px-3 font-medium text-stone-900 hover:bg-stone-50 ${onlyWaiting ? 'w-full sm:w-auto' : 'w-full'}`}>Enviar un aviso urgente</button>
             {recoveryError && <p role="alert" className="text-red-800">No se pudo comprobar el estado. {LOCAL_TEXT_COPY_WARNING} Vuelve a comprobarlo cuando puedas.</p>}
           </div>}
-          {urgentMode && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-stone-800">Escribe con claridad que necesitas ayuda ahora, por ejemplo «necesito ayuda inmediata» o «estoy en peligro». Solo un aviso urgente reconocido por el servidor puede sustituir el turno pendiente; un mensaje ordinario seguirá esperando. <UrgentHelpText lead={false} linkClassName="font-semibold underline underline-offset-2" /></p>}
+          {urgentMode && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-stone-800">
+            <p role="status">Escribe con claridad que necesitas ayuda ahora, por ejemplo «necesito ayuda inmediata» o «estoy en peligro». Un mensaje que no sea urgente esperará a que se resuelva el anterior. <UrgentHelpText lead={false} linkClassName="font-semibold underline underline-offset-2" /></p>
+            {!localSubmissions.some(submission => submission.urgent && submission.state === 'sending') && (
+              <button type="button" onClick={() => setUrgentMode(false)} className={secondaryActionClass}>No es urgente, volver</button>
+            )}
+          </div>}
           <ChatInput
             status={(recovery || recoveryChecking) && !urgentMode ? 'submitted' : status}
             disabled={closing || ((isTimeExpired || closeUncertain) && !urgentMode)}
