@@ -386,7 +386,7 @@ export async function POST(req: Request) {
     // Log only the failure class: provider messages can echo request content.
     const failure = error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : error instanceof Error ? error.name : 'unknown'
     const statusCode = typeof error === 'object' && error !== null && 'statusCode' in error && typeof error.statusCode === 'number' ? error.statusCode : undefined
-    const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' ? error.code : undefined
+    const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(error.code) ? error.code : undefined
     console.error('[chat] turn failed', { requestId, failure, statusCode, code, failureRpcSucceeded: !persistenceError })
     return Response.json({ error: 'No se pudo completar el turno. Reintenta el mismo mensaje o recarga.', requestId }, { status: 503 })
   }

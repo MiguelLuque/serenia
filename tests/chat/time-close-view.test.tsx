@@ -103,7 +103,7 @@ it('requires a fresh confirmation if the unresolved turn changes between clicks'
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar cierre por tiempo' }))
   await screen.findByText(/El último mensaje está guardado, pero no hay una respuesta confirmada/)
   fireEvent.click(screen.getByRole('button', { name: 'Terminar sin respuesta' }))
-  await screen.findByText(/El turno pendiente ha cambiado desde la confirmación/)
+  await screen.findByText(/Tu último mensaje ha cambiado desde la confirmación/)
   fireEvent.click(screen.getByRole('button', { name: 'Terminar sin respuesta' }))
   await screen.findAllByText('La sesión ha terminado.')
 
