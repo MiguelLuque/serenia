@@ -97,3 +97,15 @@ Flip del flag de `on` a `off` + redeploy:
 
 - [Smoke checklist](../superpowers/specs/2026-04-23-plan-6-smoke-checklist.md) — verificación manual end-to-end antes de encender el flag en cualquier entorno.
 - [Sign-off clínico](../superpowers/specs/2026-04-23-plan-6-cross-session-continuity-signoff.md) — aprobación clínica de la copy generada.
+
+## Dictado por voz en el chat (`NEXT_PUBLIC_VOICE_DICTATION`)
+
+Botón de micrófono junto al campo de mensaje (`components/chat/use-voice-dictation.ts`). El valor se fija al compilar.
+
+| Valor | Comportamiento |
+|---|---|
+| sin definir o `local` | Solo reconocimiento en el dispositivo (`processLocally`). El audio no sale del navegador. Donde el navegador no lo ofrezca para `es-ES`, el botón no aparece. |
+| `browser` | Usa el reconocimiento del navegador aunque sea remoto. Chrome y Safari pueden enviar el audio a Google o Apple, así que antes hay que reflejarlo en `/privacidad`. |
+| `off` | Sin dictado. |
+
+El texto dictado solo se añade al borrador y nunca se envía solo: pasa por el mismo detector de crisis y los mismos límites que un mensaje escrito. Serenia no guarda audio.
