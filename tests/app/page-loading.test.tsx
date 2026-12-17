@@ -18,6 +18,12 @@ describe('pantallas de carga de la app', () => {
     expect(html).toContain('Cargando la conversación…')
   })
 
+  it('mantiene visible la ayuda inmediata mientras carga la conversación', () => {
+    const html = renderToStaticMarkup(<SessionLoading />)
+    expect(html).toContain('href="tel:024"')
+    expect(html).toContain('href="tel:112"')
+  })
+
   it('desactiva la animación con prefers-reduced-motion en cada bloque', () => {
     for (const html of [renderToStaticMarkup(<AppLoading />), renderToStaticMarkup(<SessionLoading />)]) {
       const blocks = html.match(/<div data-slot="skeleton"[^>]*>/g) ?? []
