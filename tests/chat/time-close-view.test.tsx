@@ -15,7 +15,7 @@ afterEach(() => { cleanup(); vi.useRealTimers() })
 it('confirms closure explicitly and retains an unsent urgent draft without navigating', async () => {
   f.close.mockResolvedValue({ closed: true })
   view()
-  fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Un detalle sin enviar' } })
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar cierre por tiempo' }))
   const draft = await screen.findByRole('textbox', { name: 'Borrador sin enviar' }) as HTMLTextAreaElement
@@ -31,7 +31,7 @@ it('keeps closure uncertain after an action failure until saved state is checked
   await screen.findByText(/No se pudo confirmar el cierre/)
   expect(screen.queryByText('La sesión ha terminado.')).toBeNull()
   expect((screen.getByRole('button', { name: 'Cierre sin confirmar' }) as HTMLButtonElement).disabled).toBe(true)
-  fireEvent.click(screen.getByRole('button', { name: 'Comprobar estado guardado' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Comprobar de nuevo' }))
   await screen.findByText('El estado guardado confirma que la sesión sigue abierta.')
   expect((screen.getByRole('button', { name: 'Confirmar cierre por tiempo' }) as HTMLButtonElement).disabled).toBe(false)
 })
@@ -46,7 +46,7 @@ it('times out a stalled close, leaves urgent composition available, and reconcil
   await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
   expect(screen.getByText(/No se pudo confirmar el cierre/)).toBeTruthy()
   expect(screen.queryByText('La sesión ha terminado.')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Interrumpir espera y enviar una señal urgente' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar un aviso urgente' }))
   const input = screen.getByRole('textbox', { name: 'Mensaje para Serenia' }) as HTMLTextAreaElement
   expect(input.disabled).toBe(false)
   fireEvent.change(input, { target: { value: 'Señal urgente aún no enviada' } })
@@ -80,7 +80,7 @@ it('offers saved-state recovery when a manual close finds a turn from another ta
 
   expect(screen.getByText('60 min restantes')).toBeTruthy()
   expect(screen.queryByText('El contador indica el fin del tiempo; falta confirmar el cierre guardado.')).toBeNull()
-  expect(screen.getByRole('button', { name: 'Comprobar estado guardado' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Comprobar de nuevo' })).toBeTruthy()
   expect(f.state).toHaveBeenCalledWith('open-pending', undefined)
 })
 it('asks for a second explicit confirmation before closing with an unresolved turn', async () => {
@@ -136,7 +136,7 @@ it('checks a pending lease after two server minutes even if the browser is an ho
   render(<ChatView sessionId="lease-clock" initialMessages={[]} initialRecovery={recovery} serverNow={new Date(now)} expiresAt={new Date(now + 60 * 60_000)} />)
   await act(async () => { await vi.advanceTimersByTimeAsync(2 * 60_000 + 101) })
   expect(f.state).toHaveBeenCalledTimes(1)
-  expect(screen.getByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Volver a enviar el mensaje' })).toBeTruthy()
 })
 
 it('the time-expired notice keeps 024 and 112 as phone links', () => {

@@ -67,7 +67,7 @@ it.each([
   const view = await SessionPage({ params: Promise.resolve({ id: 'session' }) })
   render(view)
   expect(screen.getByText('Respuesta final guardada')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Reintentar el mismo mensaje' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Volver a enviar el mensaje' })).toBeNull()
   expect(screen.queryByText(/La respuesta sigue pendiente/)).toBeNull()
   if (closed) {
     expect(screen.queryByRole('button', { name: 'Enviar' })).toBeNull()

@@ -383,7 +383,11 @@ export async function POST(req: Request) {
     // possibly committed contextual response with different text.
     const { error: persistenceError } = await service.rpc('fail_chat_turn', { p_session_id: sessionId, p_request_id: requestId, p_token: token, p_error: error instanceof Error && error.message === 'context_limit' ? 'context_limit' : 'turn_failed' })
     // A successful void RPC does not prove that a matching row was updated.
-    console.error('[chat] turn failed', { requestId, failureRpcSucceeded: !persistenceError })
+    // Log only the failure class: provider messages can echo request content.
+    const failure = error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : error instanceof Error ? error.name : 'unknown'
+    const statusCode = typeof error === 'object' && error !== null && 'statusCode' in error && typeof error.statusCode === 'number' ? error.statusCode : undefined
+    const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' ? error.code : undefined
+    console.error('[chat] turn failed', { requestId, failure, statusCode, code, failureRpcSucceeded: !persistenceError })
     return Response.json({ error: 'No se pudo completar el turno. Reintenta el mismo mensaje o recarga.', requestId }, { status: 503 })
   }
 }
