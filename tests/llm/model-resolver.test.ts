@@ -26,7 +26,7 @@ describe('task model transport boundary', () => {
     expect(resolveTaskModel(policy, { LLM_TRANSPORT: value })).toBe('openai/gpt-6-luna')
     expect(resolveTaskModel({ ...policy, modelId: 'anthropic/claude-sonnet-5.5' }, { LLM_TRANSPORT: value })).toBe('anthropic/claude-sonnet-5.5')
   })
-  it.each(['direct', 'OPENAI', ' openai ', 'private-transport'])('rejects invalid transport without leaking values or falling back: %s', value => {
+  it.each(['DIRECT', 'OPENAI', ' openai ', 'private-transport'])('rejects invalid transport without leaking values or falling back: %s', value => {
     expect(() => resolveTaskModel(policy, { LLM_TRANSPORT: value })).toThrow('Invalid LLM_TRANSPORT')
   })
   it.each([undefined, '', '   '])('requires a nonblank explicit OpenAI key: %s', key => {
@@ -81,5 +81,22 @@ describe('task model transport boundary', () => {
     vi.stubGlobal('fetch', async (url: string) => { urls.push(String(url)); return new Response('{"error":{"message":"Synthetic unavailable","type":"server_error","code":"server_error"}}', { status: 503, headers: { 'content-type': 'application/json' } }) })
     await expect(generateText({ model: resolveTaskModel(policy, direct), prompt: 'Ficticio', maxRetries: policy.maxRetries })).rejects.toThrow()
     expect(urls).toEqual(['https://api.openai.com/v1/responses'])
+  })
+})
+
+describe('direct transport keeps the OpenAI contract', () => {
+  it('routes an OpenAI task through the same Responses adapter, region and store false', async () => {
+    const requests = transport([response()])
+    const result = await generateText({ model: resolveTaskModel(policy, { LLM_TRANSPORT: 'direct', OPENAI_API_KEY: 'synthetic-openai-only', OPENAI_API_REGION: 'eu' }), prompt: 'Caso ficticio', maxOutputTokens: 32, maxRetries: 0, providerOptions: { openai: { store: true }, anthropic: { effort: 'max' } } })
+    expect(result.text).toBe('OK')
+    expect(requests).toHaveLength(1)
+    expect(requests[0].url).toBe('https://eu.api.openai.com/v1/responses')
+    expect(requests[0].headers.get('authorization')).toBe('Bearer synthetic-openai-only')
+    expect(requests[0].headers.get('x-api-key')).toBeNull()
+    expect(requests[0].body).toMatchObject({ model: 'gpt-6-luna', store: false, max_output_tokens: 32 })
+    expect(JSON.stringify(requests[0].body)).not.toContain('effort')
+  })
+  it('does not require an Anthropic key for an OpenAI task', () => {
+    expect(() => resolveTaskModel(policy, { LLM_TRANSPORT: 'direct', OPENAI_API_KEY: 'synthetic-openai-only' })).not.toThrow()
   })
 })

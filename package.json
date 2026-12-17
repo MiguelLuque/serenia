@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "ai:evaluate:offline": "node scripts/evaluate-ai-launcher.mjs",
     "ai:costs": "node --import tsx scripts/model-costs.ts",
+    "ai:compare": "node scripts/compare-models-launcher.mjs",
     "verify": "node scripts/verify.mjs",
     "build:isolated": "node scripts/build-isolated.mjs",
     "hosted:packet": "node scripts/hosted-packet.mjs",
@@ -33,6 +34,7 @@
     "postinstall": "node scripts/restore-minimatch-legacy-api.mjs"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "3.0.148",
     "@ai-sdk/openai": "3.0.135",
     "@ai-sdk/react": "3.0.306",
     "@base-ui/react": "1.4.0",

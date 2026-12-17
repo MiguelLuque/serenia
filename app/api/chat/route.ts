@@ -4,7 +4,7 @@ import { after } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/server/supabase/server'
 import { requireOwnedSession } from '@/lib/server/sessions/authorization'
 import { resolveTaskPolicy } from '@/lib/shared/llm/task-policy'
-import { resolveTaskModel } from '@/lib/server/llm/model-resolver'
+import { resolveTaskModel, resolveTaskProvider } from '@/lib/server/llm/model-resolver'
 import { getSessionTherapistPrompt } from '@/lib/server/llm/prompts'
 import { getOrResolveActiveSession, isSessionExpired } from '@/lib/server/sessions/service'
 import { isSessionInactive } from '@/lib/shared/chat/session-time'
@@ -275,9 +275,14 @@ export async function POST(req: Request) {
       return { closed: true, reason }
     }
     const policy = resolveTaskPolicy('conversation')
+    const model = resolveTaskModel(policy)
+    // Anthropic Messages rejects tool_use/tool_result history without tool
+    // definitions, so its read-only follow-up keeps the definitions and sends
+    // tool_choice none. Execution stays blocked by runToolAction either way.
+    const followUpTools = resolveTaskProvider(policy) === 'anthropic' ? {} : { activeTools: [] as never[] }
     awaitingGeneration = true
     const result = streamText({
-      model: resolveTaskModel(policy), system: systemPrompt,
+      model, system: systemPrompt,
       messages: await convertToModelMessages(messages),
       maxOutputTokens: policy.maxOutputTokens, maxRetries: policy.maxRetries, abortSignal: AbortSignal.timeout(policy.timeoutMs),
       stopWhen: stepCountIs(pilot ? 2 : 1),
@@ -296,7 +301,7 @@ export async function POST(req: Request) {
             remaining -= used
           }
           if (remaining <= 0) throw new Error('response_limit')
-          return { system, toolChoice: 'none', activeTools: [], maxOutputTokens: remaining }
+          return { system, toolChoice: 'none', ...followUpTools, maxOutputTokens: remaining }
         }
         return { system }
       },

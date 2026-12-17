@@ -5,7 +5,8 @@ const { generateObjectMock } = vi.hoisted(() => ({
   generateObjectMock: vi.fn(),
 }))
 
-vi.mock('ai', () => ({
+vi.mock('ai', async original => ({
+  ...await original<typeof import('ai')>(),
   generateObject: generateObjectMock,
 }))
 
@@ -242,5 +243,48 @@ describe('Task11 exported legacy writer uses persisted questionnaire facts', () 
     const db = makeSupabase({ clinical_sessions: { rows: makeSession() }, messages: { rows: makeMessages(4) }, questionnaire_instances: { error: new Error('questionnaire unavailable') } })
     await expect(generateAssessment(db as unknown as Parameters<typeof generateAssessment>[0], 'session-1')).rejects.toThrow()
     expect(generateObjectMock).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('legacy report writer through direct Anthropic', () => {
+  const validReport = {
+    chief_complaint: 'Datos insuficientes en esta sesión.', presenting_issues: [], mood_affect: '', cognitive_patterns: [], questionnaires: [], areas_for_exploration: [], preliminary_impression: '', recommended_actions_for_clinician: [], patient_facing_summary: '', proposed_tasks: [],
+    risk_assessment: { suicidality: 'none', self_harm: 'none', heteroaggression: 'none', substance_use_acute: null, notes: '' },
+  }
+  async function run(text: string, status = 200, stopReason = 'end_turn') {
+    vi.stubEnv('LLM_TRANSPORT', 'direct')
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sentinel-anthropic-key-legacy')
+    vi.stubEnv('LLM_CLOSURE_REPORT_PROVIDER', 'anthropic')
+    vi.stubEnv('LLM_CLOSURE_REPORT_MODEL', 'claude-sonnet-5-5')
+    const bodies: Array<Record<string, unknown>> = []
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)))
+      return status === 200
+        ? Response.json({ id: 'msg', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text', text }], stop_reason: stopReason, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } })
+        : Response.json({ type: 'error', error: { type: 'api_error', message: 'x' } }, { status })
+    })
+    const sdk = await vi.importActual<typeof import('ai')>('ai')
+    generateObjectMock.mockImplementation(options => sdk.generateObject(options))
+    const db = makeSupabase({ clinical_sessions: { rows: makeSession() }, messages: { rows: makeMessages(4) }, questionnaire_instances: { rows: [] }, risk_events: { rows: [] }, assessments: { insertReturn: { id: 'new', status: 'draft_ai' } } })
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    try {
+      const outcome = await generateAssessment(db as unknown as Parameters<typeof generateAssessment>[0], 'session-1').then(value => ({ value, error: undefined as Error | undefined }), (error: Error) => ({ value: undefined, error }))
+      const inserts = db.from.mock.results.map(r => r.value as { insert?: { mock: { calls: unknown[][] } } }).filter(x => x.insert?.mock.calls.length)
+      return { ...outcome, bodies, inserts }
+    } finally { info.mockRestore(); vi.unstubAllGlobals() }
+  }
+  it('uses the same schema contract as the workflow path', async () => {
+    const { value, bodies, inserts } = await run(JSON.stringify(validReport))
+    expect(value).toMatchObject({ id: 'new' })
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: 6000, output_config: { format: { type: 'json_schema' } } })
+    expect(inserts).toHaveLength(1)
+  })
+  it.each([['{"chief', 200, 'max_tokens'], ['', 200, 'refusal'], ['', 503, 'end_turn']] as const)('does not insert a draft after %j', async (text, status, stopReason) => {
+    const { error, bodies, inserts } = await run(text, status, stopReason)
+    expect(error?.message).toBe('assessment_generation_failed')
+    expect(bodies).toHaveLength(1)
+    expect(inserts).toHaveLength(0)
   })
 })

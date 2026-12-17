@@ -48,4 +48,11 @@ describe('task-specific model selection', () => {
     expect(llm.fast()).toBe('anthropic/unused-fast')
     expect(resolveTaskPolicy('profileExtraction').modelId).toBe('openai/structured-old')
   })
+  it('accepts native Anthropic IDs per task and keeps structured inheritance for a blank pair', () => {
+    const env = { ...legacy, LLM_STRUCTURED_PROVIDER: 'anthropic', LLM_STRUCTURED_MODEL: 'claude-haiku-5-5', LLM_CLOSURE_REPORT_PROVIDER: 'anthropic', LLM_CLOSURE_REPORT_MODEL: 'claude-sonnet-5-5' }
+    expect(resolveTaskPolicy('profileExtraction', env).modelId).toBe('anthropic/claude-haiku-5-5')
+    expect(resolveTaskPolicy('closureReport', env).modelId).toBe('anthropic/claude-sonnet-5-5')
+    expect(resolveTaskPolicy('conversation', env).modelId).toBe('openai/conversation-old')
+    expect(() => resolveTaskPolicy('closureReport', { ...env, LLM_CLOSURE_REPORT_MODEL: '' })).toThrow('LLM_CLOSURE_REPORT_PROVIDER')
+  })
 })

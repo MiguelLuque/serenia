@@ -12,4 +12,10 @@ it('prints offline, machine-readable current and hypothetical scenarios', () => 
   expect(result.scenarios.hypotheticalFourProfileCalls.baseline.usd).toBe(0.23325)
   expect(result.scenarios.hypotheticalFourProfileCalls.lunaLunaSol.usd).toBe(0.0834)
   expect(result.onlineCalls).toBe(0)
+  const pilot = result.pilotComparison
+  expect(pilot.snapshot.date).toBe('2026-12-17')
+  expect(pilot.pilotReference).toEqual({ conversation: 'openai/gpt-6-luna', profileExtraction: 'openai/gpt-6-luna', closureReport: 'openai/gpt-6.1-sol' })
+  expect(Object.fromEntries(Object.entries(pilot.scenarios as Record<string, { twentyProfileCalls: { usd: number }; fourProfileCallsSensitivity: { usd: number } }>).map(([name, value]) => [name, [value.twentyProfileCalls.usd, value.fourProfileCallsSensitivity.usd]]))).toEqual({
+    pilotReference_luna_luna_sol61: [0.101, 0.0834], haiku_haiku_sonnet: [0.101, 0.0834], terra_haiku_sol62: [0.299, 0.2814], sonnet_haiku_sonnet: [0.519, 0.5014],
+  })
 })

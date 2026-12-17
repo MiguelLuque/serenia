@@ -10,7 +10,8 @@ const { generateObjectMock, createServiceRoleClientMock } = vi.hoisted(() => ({
   createServiceRoleClientMock: vi.fn(),
 }))
 
-vi.mock('ai', () => ({
+vi.mock('ai', async original => ({
+  ...await original<typeof import('ai')>(),
   generateObject: generateObjectMock,
 }))
 
@@ -984,5 +985,69 @@ describe('Task11 deterministic questionnaire facts in active reports', () => {
     expect(await generateAssessmentWorkflow({ sessionId: 'session-1' })).toMatchObject({ status: 'manual_review' })
     const row = db.from.mock.results.map(r => r.value as { _insertedRow?: { status: string } }).find(x => x._insertedRow)?._insertedRow
     expect(row?.status).toBe('requires_manual_review'); expect(generateObjectMock).not.toHaveBeenCalled()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Direct Anthropic closure report: real installed adapter, fictitious HTTP
+// ---------------------------------------------------------------------------
+
+describe('closure report through direct Anthropic', () => {
+  const KEY = 'sentinel-anthropic-key-report'
+  const validReport = {
+    chief_complaint: 'Datos insuficientes en esta sesión.', presenting_issues: [], mood_affect: '', cognitive_patterns: [], questionnaires: [], areas_for_exploration: [], preliminary_impression: '', recommended_actions_for_clinician: [], patient_facing_summary: '', proposed_tasks: [],
+    risk_assessment: { suicidality: 'none', self_harm: 'none', heteroaggression: 'none', substance_use_acute: null, notes: '' },
+  }
+  const reply = (body: unknown, stopReason = 'end_turn') => Response.json({ id: 'msg_fictional', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text', text: typeof body === 'string' ? body : JSON.stringify(body) }], stop_reason: stopReason, stop_sequence: null, usage: { input_tokens: 100, output_tokens: 50 } })
+  async function run(response: () => Response | Promise<Response>) {
+    vi.stubEnv('LLM_TRANSPORT', 'direct')
+    vi.stubEnv('ANTHROPIC_API_KEY', KEY)
+    vi.stubEnv('OPENAI_API_KEY', '')
+    vi.stubEnv('LLM_CLOSURE_REPORT_PROVIDER', 'anthropic')
+    vi.stubEnv('LLM_CLOSURE_REPORT_MODEL', 'claude-sonnet-5-5')
+    const requests: Array<{ url: string; body: Record<string, unknown> }> = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => { requests.push({ url: String(url), body: JSON.parse(String(init.body)) }); return response() })
+    const sdk = await vi.importActual<typeof import('ai')>('ai')
+    generateObjectMock.mockImplementation(options => sdk.generateObject(options))
+    const db = makeSupabase({ clinical_sessions: { rows: makeSession() }, assessments: { rows: null, insertResult: { data: null, error: null } },
+      messages: { rows: makeMessages(4) }, questionnaire_instances: { rows: [] }, risk_events: { rows: [] } })
+    createServiceRoleClientMock.mockReturnValue(db)
+    const logs = [vi.spyOn(console, 'error').mockImplementation(() => undefined), vi.spyOn(console, 'info').mockImplementation(() => undefined)]
+    try {
+      const result = await generateAssessmentWorkflow({ sessionId: 'session-1' })
+      const inserted = db.from.mock.results.map(r => r.value as { _insertedRow?: { status: string; summary_json: Record<string, unknown> } }).filter(x => x._insertedRow).map(x => x._insertedRow!)
+      return { result, inserted, requests, logs: JSON.stringify(logs.map(log => log.mock.calls)) }
+    } finally { logs.forEach(log => log.mockRestore()); vi.unstubAllGlobals() }
+  }
+  it('persists one draft from a schema-valid report with native structured output', async () => {
+    const { result, inserted, requests, logs } = await run(() => reply(validReport))
+    expect(result).toEqual({ status: 'completed' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0].url).toBe('https://api.anthropic.com/v1/messages')
+    expect(requests[0].body).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: 6000, output_config: { format: { type: 'json_schema' } } })
+    expect(requests[0].body.tool_choice).toBeUndefined()
+    expect(inserted).toHaveLength(1)
+    expect(inserted[0].status).toBe('draft_ai')
+    // Questionnaire facts come from persisted rows, never from the model.
+    expect(inserted[0].summary_json.questionnaires).toEqual([])
+    expect(logs).not.toContain(KEY)
+    expect(logs).not.toContain('msg 0')
+  })
+  it.each([
+    ['a refusal', () => reply('', 'refusal')],
+    ['truncation', () => reply('{"chief_complaint":"Datos', 'max_tokens')],
+    ['invalid JSON', () => reply('no es JSON')],
+    ['a schema violation', () => reply({ ...validReport, risk_assessment: { ...validReport.risk_assessment, suicidality: 'unknown' } })],
+    ['HTTP 401', () => Response.json({ type: 'error', error: { type: 'authentication_error', message: 'x' } }, { status: 401 })],
+    ['HTTP 429', () => Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'x' } }, { status: 429 })],
+    ['HTTP 500', () => Response.json({ type: 'error', error: { type: 'api_error', message: 'x' } }, { status: 500 })],
+    ['a timeout', () => { throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }) }],
+  ])('keeps manual review after %s without publishing a draft', async (_label, response) => {
+    const { result, inserted, requests, logs } = await run(response)
+    expect(result).toEqual({ status: 'manual_review', error: 'assessment_generation_failed' })
+    expect(requests).toHaveLength(1)
+    expect(inserted).toHaveLength(1)
+    expect(inserted[0].status).toBe('requires_manual_review')
+    expect(logs).not.toContain(KEY)
   })
 })
