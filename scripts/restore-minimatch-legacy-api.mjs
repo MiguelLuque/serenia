@@ -40,13 +40,13 @@ for (const [path, kind] of paths) {
 }
 
 const version = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).version
-if (version !== '11.0.4') throw new Error('Unsupported minimatch version')
+if (version !== '11.0.10') throw new Error('Unsupported minimatch version')
 if (pluginPresent && JSON.parse(readFileSync(resolve(plugin, 'package.json'), 'utf8')).version !== '2.32.0') {
   throw new Error('Unsupported eslint-plugin-import version')
 }
 const patches = [
-  { file: resolve(root, 'dist/commonjs/index.js'), sha: '235c5458355f1449cc100f1cea1a43d45f788a4feb524a83497aa146bea88f32', adapt: content => content + '\n// Restore the callable CommonJS API expected by pinned ESLint plugins.\nmodule.exports = Object.assign(exports.minimatch, exports);\n' },
-  { file: resolve(root, 'dist/esm/index.js'), sha: 'b238ca70371b1f192817ae9516afaacb566d1df2a7a85e47c6c24f41f1707864', adapt: content => content + '\n// Restore the default ESM export expected by ESLint legacy consumers.\nexport default minimatch;\n' },
+  { file: resolve(root, 'dist/commonjs/index.js'), sha: '3a1b002635ceba395e129af8cb390d6d85da6ff3009fdec6d6eddc33faa6257d', adapt: content => content + '\n// Restore the callable CommonJS API expected by pinned ESLint plugins.\nmodule.exports = Object.assign(exports.minimatch, exports);\n' },
+  { file: resolve(root, 'dist/esm/index.js'), sha: '10de32724dc2c9971a1d6a4c3f78a992b8f5c8c1d140d7be092e9ca3eb0928d9', adapt: content => content + '\n// Restore the default ESM export expected by ESLint legacy consumers.\nexport default minimatch;\n' },
   ...(pluginPresent ? [{ file: resolve(plugin, 'lib/rules/no-internal-modules.js'), sha: 'f36ab9b9b97cc2d8a49f8fe474c4200875db4fa357c5061fe71538b01db696a4', adapt: content => content.replaceAll("return _minimatch2['default'].makeRe(p);", "return { test: function (value) { return (0, _minimatch2['default'])(value, p); } };") }] : []),
 ]
 const digest = text => createHash('sha256').update(text).digest('hex')
