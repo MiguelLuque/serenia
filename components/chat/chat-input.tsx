@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import type { ChatStatus } from 'ai'
@@ -22,10 +22,8 @@ export function ChatInput({ onSend, status, disabled = false, draft }: ChatInput
   const [error, setError] = useState(false)
 
   const isDisabled = disabled
-  const dictation = useVoiceDictation({ onText: spoken => setText(current => appendDictation(current, spoken)) })
+  const dictation = useVoiceDictation({ disabled: isDisabled, onText: spoken => setText(current => appendDictation(current, spoken)) })
   const listening = dictation.state === 'listening'
-  const stopDictation = dictation.stop
-  useEffect(() => { if (isDisabled) stopDictation() }, [isDisabled, stopDictation])
   const sendDisabled = isDisabled || sending || (status !== 'ready' && status !== 'error')
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -67,7 +65,6 @@ export function ChatInput({ onSend, status, disabled = false, draft }: ChatInput
             type="button"
             onClick={dictation.toggle}
             disabled={isDisabled || dictation.state === 'preparing'}
-            aria-pressed={listening}
             aria-label={listening ? 'Detener el dictado' : 'Dictar con la voz'}
             title={listening ? 'Detener el dictado' : 'Dictar con la voz'}
             className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:ring-3 focus-visible:ring-teal-600/35 focus-visible:outline-none disabled:opacity-50 ${listening ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'}`}
@@ -85,15 +82,13 @@ export function ChatInput({ onSend, status, disabled = false, draft }: ChatInput
           <span className="sr-only sm:not-sr-only">Enviar</span>
         </Button>
       </div>
-      {(listening || dictation.message) && (
-        <p role="status" className="mt-2 px-2 text-sm text-stone-700">
-          {listening
-            ? dictation.local
-              ? 'Escuchando. Tu voz se convierte en texto en este dispositivo; revisa el texto antes de enviarlo.'
-              : 'Escuchando. Tu navegador puede enviar el audio a su servicio de voz para convertirlo en texto; revísalo antes de enviarlo.'
-            : dictation.message}
-        </p>
-      )}
+      <p role="status" className={listening || dictation.message ? 'mt-2 px-2 text-sm text-stone-700' : 'sr-only'}>
+        {listening
+          ? dictation.local
+            ? 'Escuchando. Tu voz se convierte en texto en este dispositivo; revisa el texto antes de enviarlo.'
+            : 'Escuchando. Tu navegador puede enviar el audio a su servicio de voz para convertirlo en texto; revísalo antes de enviarlo.'
+          : dictation.message}
+      </p>
       {error && <p role="alert" className="mt-2 px-2 text-sm text-red-800">No se pudo enviar. Tu texto sigue aquí.</p>}
     </div>
   )
