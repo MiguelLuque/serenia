@@ -59,3 +59,12 @@ it('unclosed or spaced asterisks stay literal, and the patient\'s own text is ne
   expect(user.querySelector('strong')).toBeNull()
   expect(user.textContent).toBe('yo escribo **así**')
 })
+
+it('italics nested in bold, or triple asterisks, leave no stray asterisk', () => {
+  for (const text of ['es **muy *importante***', '***fuerte***']) {
+    const { container, unmount } = render(<MessageBubble message={{ id: text, role: 'assistant', parts: [{ type: 'text', text }] }} />)
+    expect(container.querySelector('strong em')).not.toBeNull()
+    expect(container.textContent).not.toContain('*')
+    unmount()
+  }
+})
