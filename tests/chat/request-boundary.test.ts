@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ChatRequestSchema, acceptsClosure, checkContextBudget } from '@/lib/server/chat/request-boundary'
+import { ChatRequestSchema, MAX_CONTEXT_CHARS, acceptsClosure, checkContextBudget } from '@/lib/server/chat/request-boundary'
+import { loadPromptFromMarkdown } from '@/lib/server/llm/prompts/loader'
 import { latestSafetyPromptRequestId } from '@/lib/shared/chat/safety-prompt'
 
 const body = { sessionId: '11111111-1111-4111-8111-111111111111', requestId: 'turn-1', messages: [{ id: 'turn-1', role: 'user', parts: [{ type: 'text', text: 'Hola' }] }] }
@@ -31,6 +32,10 @@ describe('server-owned chat boundary', () => {
     for (const text of ['No', 'Sí pero no quiero cerrar', '¿Cerramos?', 'No quiero cerrar la sesión', 'He completado el cuestionario']) expect(acceptsClosure(text)).toBe(false)
   })
   it('rejects oversized context instead of discarding early risk evidence', () => {
-    expect(() => checkContextBudget([{ role: 'user', parts: [{ type: 'text', text: 'x'.repeat(80001) }] }])).toThrow('context_limit')
+    expect(() => checkContextBudget([{ role: 'user', parts: [{ type: 'text', text: 'x'.repeat(MAX_CONTEXT_CHARS + 1) }] }])).toThrow('context_limit')
+  })
+  it.each(['session-therapist', 'session-therapist.pilot'])('leaves room for the conversation next to the %s prompt', name => {
+    const prompt = JSON.stringify(loadPromptFromMarkdown(`docs/agents/prompts/${name}.md`))
+    expect(MAX_CONTEXT_CHARS - prompt.length).toBeGreaterThanOrEqual(50_000)
   })
 })

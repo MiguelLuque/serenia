@@ -65,7 +65,7 @@ export function finalizeGeneratedSummary(
   questionnaires: AssessmentSummary['questionnaires'],
 ): AssessmentSummary {
   const actions = summary.recommended_actions_for_clinician
-  const mentionsEnd = actions.some(action => /última sesión/i.test(action))
+  const mentionsEnd = actions.some(action => /última sesión del protocolo/i.test(action))
   return {
     ...summary,
     questionnaires,

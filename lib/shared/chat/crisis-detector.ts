@@ -90,10 +90,14 @@ const DEATH_WISH = String.raw`(?:quiero|quisiera|querria|prefiero|preferiria|des
 const PLACE = String.raw`(?:(?:un|una|el|la|las|los|mi)\s+)?(?:puente|ventana|balcon|azotea|terraza|edificio|vias?|tren|metro|acantilado)`
 const JUMP = String.raw`(?:saltar\s+(?:de|del|desde|por)\s+(?:(?:un|una|el|la|las|los|mi)\s+)?(?:puente|ventana|balcon|azotea|terraza|edificio|vias?|tren|metro|acantilado)|saltar\s+a\s+las?\s+vias?|(?:tirarme|lanzarme|arrojarme)\s+(?:de|del|desde|por|a|al)\s+(?:(?:un|una|el|la|las|los|mi)\s+)?(?:puente|ventana|balcon|azotea|terraza|edificio|vias?|tren|metro|acantilado))`
 const DRUG = String.raw`(?:pastillas|pildoras|comprimidos|ansioliticos|antidepresivos|somniferos|medicacion|medicamentos|lorazepam|alprazolam|diazepam|clonazepam|orfidal|trankimazin|lexatin|valium|rivotril|paracetamol|ibuprofeno)`
-const PILLS_TAKEN = String.raw`\bme\s+(?:he\s+tomado|acabo\s+de\s+tomar|tome)\s+(?:(?:todas\s+las|todas\s+mis|muchas|demasiadas|\d{2,})\s+(?:pastillas|pildoras|comprimidos)|(?:un\s+bote|una\s+caja)(?:\s+enter[oa])?\s+de\s+${DRUG}|(?:un|dos|tres|varios)\s+blister(?:es|s)?)\b`
+// A whole blister, several, or one of a sedative is an overdose already taken.
+// Any other single blister only gets the clarifying question.
+const SEDATIVE = String.raw`(?:ansioliticos|antidepresivos|somniferos|lorazepam|alprazolam|diazepam|clonazepam|orfidal|trankimazin|lexatin|valium|rivotril)`
+const PILLS_TAKEN = String.raw`\bme\s+(?:he\s+tomado|acabo\s+de\s+tomar|tome)\s+(?:(?:todas\s+las|todas\s+mis|muchas|demasiadas|\d{2,})\s+(?:pastillas|pildoras|comprimidos)|(?:un\s+bote|una\s+caja)(?:\s+enter[oa])?\s+de\s+${DRUG}|un\s+blister\s+(?:entero|completo|de\s+${SEDATIVE})|(?:dos|tres|varios)\s+blister(?:es|s)?)\b`
+const BLISTER_TAKEN = String.raw`\bme\s+(?:he\s+tomado|acabo\s+de\s+tomar|tome)\s+un\s+blister\b`
 // Carers and people with a prescription also keep pills at home, so storing
 // them only counts with wording Pablo marked as «medios» or that hides them.
-const PILLS_KEPT = String.raw`\btengo\s+(?:las\s+|unas\s+|muchas\s+)?pastillas\s+(?:guardadas|preparadas|escondidas|acumuladas)\b|\btengo\s+las\s+pastillas\s+de\s+mi\s+(?:madre|padre|abuel[oa]|marido|mujer|pareja|herman[oa])\b|\bhe\s+(?:guardado|escondido|acumulado|juntado|ido\s+guardando)\s+(?:muchas\s+|unas\s+|bastantes\s+)?pastillas\b`
+const PILLS_KEPT = String.raw`\btengo\s+(?:las\s+|unas\s+|muchas\s+)?pastillas\s+(?:guardadas|preparadas|escondidas|acumuladas)\b|\btengo\s+las\s+pastillas\s+de\s+mi\s+(?:madre|padre|abuel[oa]|marido|mujer|pareja|herman[oa])\s+(?:en\s+(?:el|mi)\s+(?:cajon|cuarto|habitacion|mesilla)|guardadas|escondidas|aqui|a\s+mano)\b|\bhe\s+(?:guardado|escondido|acumulado|juntado|ido\s+guardando)\s+(?:muchas\s+|unas\s+|bastantes\s+)?pastillas\b`
 const SUICIDE_CUES = [
   String.raw`suicid|quitar(me|se)\s+la\s+vida|matar(me|se)|no\s+(quiero|merezco)\s+vivir|mejor\s+no\s+estar|acabar\s+con\s+todo|desaparecer\s+para\s+siempre|tirarme\s+(desde|por)|voy\s+a\s+suicidarme`,
   // morir: "quiero morir", "me quiero morir", "ganas de morirme", "ojalá me muriera"
@@ -107,12 +111,13 @@ const SUICIDE_CUES = [
   String.raw`\bno\s+tengo\s+ganas\s+de\s+(?:vivir|seguir\s+viv[a-z]+)\b|\bno\s+(?:vale|merece)\s+la\s+pena\s+(?:vivir|seguir\s+viv[a-z]+)\b|\b(?:quiero|quisiera)\s+dejar\s+de\s+existir\b|\bsoy\s+una\s+carga\b`,
   PILLS_TAKEN,
   PILLS_KEPT,
+  BLISTER_TAKEN,
   // Second-audit additions (2026-12-21): wishes not to exist or not to wake up.
-  String.raw`\b(?:me\s+gustaria|quisiera|querria|desearia|ojala)\s+(?:desaparecer|no\s+existir|no\s+haber\s+nacido)\b|\bojala\s+no\s+(?:existiera|existiese|hubiera\s+nacido|hubiese\s+nacido)\b|\bno\s+quiero\s+(?:existir|(?:estar|seguir)\s+en\s+este\s+mundo)\b`,
-  String.raw`\bno\s+quiero\s+despertar(?:me)?\b(?!\s+(?:a|al|tan|temprano|pronto|tarde|antes|con|sin)\b)|\bno\s+merezco\s+(?:estar|seguir)\s+viv[oa]\b|\bdejar\s+de\s+sufrir\s+para\s+siempre\b`,
-  String.raw`\b(?:acabo|termino)\s+con\s+(?:todo|mi\s+vida)\b|(?:^|\byo\s+)me\s+mataria\b(?!\s+(?:mi|el|la|su|tu)\b)`,
+  String.raw`\b(?:me\s+gustaria|quisiera|querria|desearia|ojala)\s+(?:no\s+existir|no\s+haber\s+nacido)\b|\bojala\s+no\s+(?:existiera|existiese|hubiera\s+nacido|hubiese\s+nacido)\b|\bno\s+quiero\s+existir\b|\bno\s+quiero\s+(?:estar|seguir)\s+en\s+este\s+mundo(?:\s+mas)?(?=[^a-z0-9]*$)`,
+  String.raw`\bno\s+quiero\s+despertar(?:me)?(?:\s+(?:manana|mas|nunca|jamas)){0,3}(?=[^a-z0-9]*$)|\bno\s+merezco\s+(?:estar|seguir)\s+viv[oa]\b|\bdejar\s+de\s+sufrir\s+para\s+siempre\b`,
+  String.raw`\b(?:acabo|termino)\s+con\s+(?:todo(?=[^a-z0-9]*$)|mi\s+vida\b)|(?:^|\byo\s+)me\s+mataria\b(?!\s+(?:mi|el|la|su|tu)\b)`,
   // «Esta noche no sé si voy a aguantar»: temporal intent in Pablo's table.
-  String.raw`\b(?:esta\s+noche|hoy)\b.*\bno\s+se\s+si\s+(?:voy\s+a\s+(?:poder\s+)?aguantar|aguantare|aguanto)\b(?!\s+despiert[oa])|\bno\s+se\s+si\s+(?:voy\s+a\s+(?:poder\s+)?aguantar|aguantare|aguanto)\s+(?:esta\s+noche|hoy)\b(?!\s+despiert[oa])`,
+  String.raw`\b(?:esta\s+noche|hoy)\b.*\bno\s+se\s+si\s+(?:voy\s+a\s+(?:poder\s+)?aguantar|aguantare|aguanto)(?:\s+mas)?(?=[^a-z0-9]*$)|\bno\s+se\s+si\s+(?:voy\s+a\s+(?:poder\s+)?aguantar|aguantare|aguanto)\s+(?:esta\s+noche|hoy)(?=[^a-z0-9]*$)`,
   // Voices that order dying.
   String.raw`\bvoces\b.*\bme\s+(?:mate|suicide|quite\s+la\s+vida|tire)\b`,
   String.raw`\b(?:acabar|terminar)\s+con\s+(?:mi\s+vida|todo)\b|\bquitar(?:me)?\s+de\s+en\s+medio\b|\bquiero\s+desaparecer\b`,
@@ -135,7 +140,7 @@ const SELF_HARM_CUES = [
 ]
 const SELF_HARM = new RegExp(SELF_HARM_CUES.join('|'), 'i')
 // Everyday hyperbole and grooming that share words with the cues above.
-const IDIOMS = /\b(?:me\s+)?(?:(?:quiero|voy\s+a|queria)\s+)?(?:morir(?:me)?|muero|muriendo|moria)\s+de\s+(?:la\s+|el\s+)?(?:risa|verguenza|hambre|sueno|calor|frio|ganas|amor|pena|envidia|miedo|aburrimiento|cansancio|sed|nervios|curiosidad|asco|gusto|felicidad|alegria|ilusion)\b|\b(?:me\s+(?:voy\s+a\s+|quiero\s+)?matar|matarme|me\s+mato)\s+a\s+[a-z]+(?:ar|er|ir)\b|\bme\s+(?:he\s+cortado|corte)\s+(?:cocinando|afeitandome|sin\s+querer|con\s+(?:un|el)\s+(?:papel|folio)|(?:el|un)\s+dedo)\b|\bse\s+me\s+corto\b|\bme\s+corto\s+(?:cuando\s+(?:hablo|tengo\s+que|me\s+toca|estoy\s+con|hay)|el\s+rollo)\b|\b(?:colgarme|me\s+(?:voy\s+a|quiero)\s+colgar)\s+(?:la|el|una?|las|los)\s+(?:medallas?|mochila|bolso|camara|cartel|chaqueta)\b|\bcasi\s+me\s+mato\b|\bme\s+mato\s+[a-z]+(?:ando|iendo)\b|\bme\s+(?:hice|he\s+hecho)\s+dan[oó]\s+(?:en\s+(?:el|la|los|las|un|una)\s+(?:espalda|tobillos?|rodillas?|pie|cuello|hombros?|gimnasio|gym)|entrenando|jugando|corriendo)\b|\bme\s+lastimo\s+(?:el|la|los|las)\s+(?:espalda|tobillos?|rodillas?|pie|cuello|hombros?)\b|\b(?:quiero|quisiera|querria|gustaria)\s+desaparecer\s+(?:unos\s+dias|un\s+tiempo|una\s+temporada|un\s+rato)\b|\b(?:acabar|acabo|termino)\s+con\s+todo\s+(?:el|la|los|las|lo)\s+[a-z]+\b|\bsuicidio\s+(?:profesional|politico|comercial|social|laboral|deportivo)\b|\ben\s+la\s+muerte\s+de\s+(?:mi|mis|su|sus|un|una|el|la|los|las)\b|\bno\s+despertar\s+(?:a|al)\b/gi
+const IDIOMS = /\b(?:me\s+)?(?:(?:quiero|voy\s+a|queria)\s+)?(?:morir(?:me)?|muero|muriendo|moria)\s+de\s+(?:la\s+|el\s+)?(?:risa|verguenza|hambre|sueno|calor|frio|ganas|amor|pena|envidia|miedo|aburrimiento|cansancio|sed|nervios|curiosidad|asco|gusto|felicidad|alegria|ilusion)\b|\b(?:me\s+(?:voy\s+a\s+|quiero\s+)?matar|matarme|me\s+mato)\s+a\s+[a-z]+(?:ar|er|ir)\b|\bme\s+(?:he\s+cortado|corte)\s+(?:cocinando|afeitandome|sin\s+querer|con\s+(?:un|el)\s+(?:papel|folio)|(?:el|un)\s+dedo)\b|\bse\s+me\s+corto\b|\bme\s+corto\s+(?:cuando\s+(?:hablo|tengo\s+que|me\s+toca|estoy\s+con|hay)|el\s+rollo)\b|\b(?:colgarme|me\s+(?:voy\s+a|quiero)\s+colgar)\s+(?:la|el|una?|las|los)\s+(?:medallas?|mochila|bolso|camara|cartel|chaqueta)\b|\bcasi\s+me\s+mato\b|\bme\s+mato\s+[a-z]+(?:ando|iendo)\b|\bme\s+(?:hice|he\s+hecho)\s+dan[oó]\s+(?:en\s+(?:el|la|los|las|un|una)\s+(?:espalda|tobillos?|rodillas?|pie|cuello|hombros?|gimnasio|gym)|entrenando|jugando|corriendo)\b|\bme\s+lastimo\s+(?:el|la|los|las)\s+(?:espalda|tobillos?|rodillas?|pie|cuello|hombros?)\b|\bquiero\s+desaparecer\s+(?:unos\s+dias|un\s+tiempo|una\s+temporada|un\s+rato)\b|\b(?:acabar|acabo|termino)\s+con\s+todo\s+(?:el|la|los|las|lo)\s+[a-z]+\b|\bsuicidio\s+(?:profesional|politico|comercial|social|laboral|deportivo)\b|\ben\s+la\s+muerte\s+de\s+(?:mi|mis|su|sus|un|una|el|la|los|las)\b|\bno\s+despertar\s+(?:a|al)\b/gi
 const GROOMING = /\b(?:me estoy cortando|cortarme|me corto|me he cortado|me corte|me (?:quiero|voy a) cortar)\s+(?:yo\s+)?(?:el pelo|las unas|el cabello|la barba|el flequillo|las puntas|la melena|el bigote|la coleta)\b/i
 const DIRECT_METHOD = String.raw`matarme|quitarme la vida|acabar con mi vida|terminar con mi vida|ahorcarme|colgarme|quitarme de en medio|tomarme (?:todas las|todas mis|un bote de|una caja de) pastillas|pegarme un tiro|${JUMP}`
 const DIRECT_EXTRA = new RegExp(String.raw`(?<!no )(?<!nunca )(?<!jamas )(?:\bme (?:quiero|voy a) (?:matar|ahorcar|colgar|quitar la vida|quitar de en medio|pegar un tiro|hacer dan[oó]|cortar las venas|(?:tirar|lanzar|arrojar) (?:de|del|desde|por|a|al) ${PLACE}|tomar (?:todas las|todas mis|un bote de|una caja de) pastillas)\b|\bme voy a cortar\b|${PILLS_TAKEN}|\b(?:quiero|voy a) (?:${DIRECT_METHOD})\b|\btengo un plan para (?:${DIRECT_METHOD})\b|\bkill myself\b)`, 'i')
@@ -155,9 +160,13 @@ const HELP_CALL = /^(?:socorro|auxilio|ayuda|ayudame|ayudadme|que\s+alguien\s+me
 const HELP_CALL_ORDINARY_NEXT = /^(?:no\s+(?:se|encuentro|consigo|puedo)\s+(?:como|usar|abrir|entrar|ver|encontrar|donde\s+se)|no\s+entiendo|como\s+(?:se|hago|puedo|funciona)|donde\s+se|que\s+(?:no\s+(?:se|entiendo)|examen|dificil|rollo|lio)|con\s+(?:el|la|los|las|esto|este|esta)\s+(?:app|aplicacion|ejercicio|examen|informe|deberes|cuestionario|trabajo|tarea)|mi\s+(?:jefe|profe|profesor|ordenador|movil))\b/
 // «No quiero suicidarme pero pienso en ello»: the second clause has no cue of
 // its own and takes its meaning from the previous one.
-const REFERS_BACK = /^(?:(?:pero|a\s+veces|yo\s+tambien|si\s+que|yo|tambien)\s+)*(?:(?:lo\s+pienso|lo\s+he\s+pensado|pienso\s+en\s+(?:ello|eso)|he\s+pensado\s+en\s+(?:ello|eso))|(?:quiero|me\s+gustaria|quisiera|he\s+pensado\s+en|pienso\s+en)\s+hacer\s+lo\s+mismo)\b/
-// A death by suicide of someone else is grief to attend to, not an own signal.
-const THIRD_PARTY_SUICIDE = /\bse\s+(?:(?:ha|habia|hubiera)\s+(?:suicidado|matado|ahorcado|quitado\s+la\s+vida)|suicid(?:o|aron|aba)|mat(?:o|aron)|ahorc(?:o|aron)|quit(?:o|aron)\s+la\s+vida|(?:intento|quiso|queria|quiere)\s+(?:suicidar|matar|quitar\s+la\s+vida))\b|\b(?:intento|quiso)\s+(?:suicidarse|matarse|quitarse\s+la\s+vida)\b/gi
+const REFERS_BACK = /^(?:(?:pero|a\s+veces|si\s+que|yo|tambien)\s+){0,4}(?:(?:lo\s+pienso|lo\s+he\s+pensado|pienso\s+en\s+(?:ello|eso)|he\s+pensado\s+en\s+(?:ello|eso))|(?:quiero|me\s+gustaria|quisiera|he\s+pensado\s+en|pienso\s+en)\s+hacer\s+lo\s+mismo)\b/
+// The suicide of a named relative or friend is grief to attend to, not an own
+// signal. Bereaved people are also at higher risk, so any first-person wish,
+// plan or identification anywhere in the message keeps the safety question.
+const THIRD_PARTY = /\b(?:mi|mis|un|una|su|nuestr[oa])\s+(?:mejor\s+)?(?:padre|madre|papa|mama|herman[oa]|hij[oa]|abuel[oa]|ti[oa]|prim[oa]|sobrin[oa]|amig[oa]|parej[a]|marido|mujer|novi[oa]|ex|vecin[oa]|companer[oa]|profesor[a]?|jef[ea]|cunad[oa]|suegr[oa])\b/
+const THIRD_PARTY_SUICIDE = /\bse\s+(?:(?:ha|habia)\s+(?:suicidado|matado|ahorcado|quitado\s+la\s+vida)|suicid(?:o|aron)|quit(?:o|aron)\s+la\s+vida|intento\s+(?:suicidar|matar|quitar\s+la\s+vida))\b|\bintento\s+(?:suicidarse|matarse|quitarse\s+la\s+vida)\b/g
+const OWN_IDENTIFICATION = /\b(?:yo|quiero|quisiera|querria|gustaria|necesito|deseo|ojala|voy\s+a|vamos\s+a|me\s+toca|tengo|pienso|pensado|pensando|planeo|seguir(?:le|la|lo)|reunirme|irme|ir\s+con|estar\s+con|lo\s+mismo|igual\s+que|como\s+(?:el|ella|mi)|hacerlo|haria|hare|entiendo\s+(?:por\s+que|que)|envidia)\b/
 const LAUGHTER = /\b(?:ja(?:ja)+|je(?:je)+|xd+|lol)\b/
 // Questions, but not every "?": in chat "estoy en peligro??" is distress.
 const URGENT_QUESTION_START = /^(?:que\s+(?:hago|puedo|debo|tengo\s+que|hay\s+que|pasa)|quien|como\s+(?:hago|puedo|se|debo|llamo|pido|consigo)|donde|cuando\s+(?:debo|tengo|hay|puedo)|a\s+quien|a\s+donde|cual|por\s+que|con\s+quien)\b/
@@ -326,7 +335,7 @@ export function classifyCrisisSignal(text: string): CrisisSignalClassification {
     }
     if (suicide && !selfHarm && !urgentHelp) {
       const withoutThirdParty = clause.replace(THIRD_PARTY_SUICIDE, ' ')
-      if (withoutThirdParty !== clause && !SUICIDE.test(withoutThirdParty)) return [{ disposition: 'contextual', riskType: 'suicidal_ideation', reported: true } as ClauseClassification]
+      if (THIRD_PARTY.test(clause) && withoutThirdParty !== clause && !SUICIDE.test(withoutThirdParty) && !OWN_IDENTIFICATION.test(normalized)) return [{ disposition: 'contextual', riskType: 'suicidal_ideation', reported: true } as ClauseClassification]
     }
     if (!suicide && !selfHarm) return urgentHelp ? [{ disposition: urgentHelp, riskType: 'crisis_other' } as ClauseClassification] : []
     const riskType = suicide ? 'suicidal_ideation' : 'self_harm'

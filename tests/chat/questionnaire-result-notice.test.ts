@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { buildCrisisNotice } from '@/lib/shared/chat/crisis-notice'
 import { buildQuestionnaireResultNotice } from '@/lib/shared/chat/questionnaire-result-notice'
 
 const notice = (code: string, totalScore: number, severityBand: string, flags: Array<{ reason: string; itemOrder: number }> = []) =>
@@ -25,6 +26,12 @@ describe('questionnaire result notice', () => {
     expect(text).toContain('C-SSRS')
     // No further scale competes with the safety question.
     expect(text).not.toContain('puedes ofrecer el')
+  })
+
+  it.each(['cssrs_negative', 'cssrs_low_risk'] as const)('states that item 9 outranks the no-repeat rule of %s', kind => {
+    const crisis = buildCrisisNotice({ safetyState: { kind, scoredAt: '2026-12-21T10:00:00Z' }, crisis: { detected: false, matchedTerms: [] } })
+    expect(crisis).toContain('NO repitas la pregunta textual de seguridad')
+    expect(notice('PHQ9', 12, 'moderate', [{ reason: 'suicidality', itemOrder: 9 }])).toContain('prevalece sobre cualquier indicación de no repetir la pregunta de seguridad')
   })
 
   it.each([['PHQ9', 'BDI-II'], ['GAD7', 'BAI']])('offers the signed deepening scale for %s from ten points', (code, secondary) => {

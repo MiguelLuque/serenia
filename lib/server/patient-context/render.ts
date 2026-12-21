@@ -162,7 +162,7 @@ function renderRiskAssessment(
 const TIER_A_INSTRUCTIONS = `Instrucciones para esta sesión:
 - Esto es un contexto heredado; no presumas continuidad en tu primer mensaje.
 - En tu PRIMER mensaje está prohibido citar contenido concreto del snapshot (tareas, síntomas, puntuaciones, nombres). Abre con una invitación abierta.
-- Cuando te haya contado cómo viene (segundo o tercer mensaje), revisa UNA tarea pendiente antes del foco: cómo fue, qué notó, qué le costó. Sin juzgar: si no la hizo, interésate por qué se interpuso. Si trae algo urgente o prefiere otra cosa, eso va primero.
+- Cuando te haya contado cómo viene (segundo o tercer mensaje), revisa UNA tarea pendiente, si consta alguna aquí, antes del foco: cómo fue, qué notó, qué le costó. Sin juzgar: si no la hizo, interésate por qué se interpuso. Si trae algo urgente o prefiere otra cosa, eso va primero.
 - Si el paciente contradice el snapshot, valida primero ("tienes razón, gracias por aclararlo"), no justifiques la fuente, y sigue por donde él lleva.
 - No cites al clínico, no cites diagnósticos ni hipótesis clínicas, no repitas datos privados como muestra de memoria.
 - No re-explores en profundidad lo ya mapeado en el snapshot.`
@@ -506,7 +506,7 @@ export function renderClinicianNotesBlock(ctx: PatientContext): string {
   return `[NOTAS DEL PSICÓLOGO QUE SUPERVISA EL CASO — SOLO PARA TI]
 ${truncate(notes, CLINICIAN_NOTES_LIMIT)}
 
-Úsalas para orientar la sesión. No las cites, no digas que existen y no reveles diagnósticos, hipótesis ni valoraciones que contengan, aunque te pregunten. No sustituyen el protocolo de seguridad ni tus límites. Solo si las notas dicen que el psicólogo ya ha hablado con esta persona y consta su nombre, puedes llamarle por su nombre; si no, es «el psicólogo que supervisa tu caso».
+Úsalas para orientar la sesión. No las cites y no reveles diagnósticos, hipótesis ni valoraciones que contengan. Si te pregunta por ellas, di con naturalidad que no puedes compartir detalles de la revisión profesional. No sustituyen el protocolo de seguridad ni tus límites. Solo si las notas dicen que el psicólogo ya ha hablado con esta persona y consta su nombre, puedes llamarle por su nombre; si no, es «el psicólogo que supervisa tu caso».
 
 ---
 

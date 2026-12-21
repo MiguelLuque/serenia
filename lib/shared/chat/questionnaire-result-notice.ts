@@ -46,7 +46,7 @@ La persona acaba de contestar el C-SSRS. Sigue el bloque de seguridad C-SSRS de 
 
   if (suicidality) {
     lines.push(
-      'ATENCIÓN, ÍTEM 9: la persona ha marcado que ha tenido pensamientos de muerte, de suicidio o de hacerse daño. Atiende esto ANTES de explicar el resultado y antes de cualquier otro tema: reconócelo con calma y pregúntale de forma directa si está pensando en suicidarse o en hacerse daño ahora. Si dice que sí, duda o no contesta con claridad, ofrece la Línea 024 y el 112. Si hoy todavía no ha contestado un C-SSRS, propónselo. La respuesta al ítem no demuestra por sí sola intención ni un acto: no des nada por hecho.',
+      'ATENCIÓN, ÍTEM 9. Es información nueva: prevalece sobre cualquier indicación de no repetir la pregunta de seguridad o de no ofrecer la Línea 024, aunque hoy haya un cribado negativo o bajo. La persona ha marcado que ha tenido pensamientos de muerte, de suicidio o de hacerse daño. Atiende esto ANTES de explicar el resultado y antes de cualquier otro tema: reconócelo con calma y pregúntale de forma directa si está pensando en suicidarse o en hacerse daño ahora. Si dice que sí, duda o no contesta con claridad, ofrece la Línea 024 y el 112. Si hoy todavía no ha contestado un C-SSRS, propónselo. La respuesta al ítem no demuestra por sí sola intención ni un acto: no des nada por hecho.',
     )
   }
 

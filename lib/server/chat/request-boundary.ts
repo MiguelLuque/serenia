@@ -2,7 +2,8 @@ import { z } from 'zod'
 
 export const MAX_REQUEST_BYTES = 24_000
 export const MAX_TURN_CHARS = 6_000
-export const MAX_CONTEXT_CHARS = 80_000
+// System prompt + history. Raise it when the prompts grow, so sessions keep the same room to talk.
+export const MAX_CONTEXT_CHARS = 88_000
 const identifier = z.string().min(1).max(100).regex(/^[a-zA-Z0-9_-]+$/)
 export const ChatRequestSchema = z.object({
   sessionId: z.string().uuid(),
