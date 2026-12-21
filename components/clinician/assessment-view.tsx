@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import type { SessionDetail } from '@/lib/server/clinician/session-detail'
-import { assessmentStatusLabel } from '@/lib/shared/clinician/assessment-labels'
+import { assessmentStatusLabel, PROTOCOL_COVERAGE_LABEL } from '@/lib/shared/clinician/assessment-labels'
+import { bandLabel, flagLabel, questionnaireShortLabel } from '@/lib/shared/questionnaires/labels'
 import { AssessmentEditor } from '@/components/clinician/assessment-editor'
 import {
   markReviewedAction,
@@ -418,7 +419,7 @@ function AssessmentSections({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Código</th>
+                    <th className="py-2 pr-3 font-medium">Cuestionario</th>
                     <th className="py-2 pr-3 font-medium">Puntuación</th>
                     <th className="py-2 font-medium">Banda</th>
                   </tr>
@@ -433,10 +434,10 @@ function AssessmentSections({
                           q.flags.length > 0 ? '' : 'border-b last:border-b-0'
                         }
                       >
-                        <td className="py-2 pr-3 font-medium">{q.code}</td>
+                        <td className="py-2 pr-3 font-medium">{questionnaireShortLabel(q.code)}</td>
                         <td className="py-2 pr-3">{q.score}</td>
                         <td className="py-2">
-                          <Badge variant="secondary">{q.band}</Badge>
+                          <Badge variant="secondary">{bandLabel(q.code, q.band)}</Badge>
                         </td>
                       </tr>,
                     ]
@@ -453,7 +454,7 @@ function AssessmentSections({
                             <ul className="list-disc space-y-0.5 pl-5">
                               {q.flags.map((f, fi) => (
                                 <li key={fi}>
-                                  Ítem {f.itemOrder}: {f.reason}
+                                  {flagLabel(q.code, f)}
                                 </li>
                               ))}
                             </ul>
@@ -489,6 +490,45 @@ function AssessmentSections({
           <p className="whitespace-pre-wrap text-sm">
             {summary.preliminary_impression || '—'}
           </p>
+        </CardContent>
+      </Card>
+
+      {/* Orientación diagnóstica — nunca llega al paciente */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Orientación diagnóstica</CardTitle>
+          <CardDescription>
+            Solo la ves tú. El paciente nunca recibe este apartado.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="whitespace-pre-wrap text-sm">
+            {summary.diagnostic_impression || 'Sin orientación en este informe.'}
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Protocolo y técnicas — solo clínico */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Protocolo y técnicas</CardTitle>
+          <CardDescription>Solo lo ves tú.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <div>
+            <span className="font-medium">Fase: </span>
+            {summary.protocol_phase === null ? 'No consta' : `${summary.protocol_phase} de 8`}
+          </div>
+          <div>
+            <span className="font-medium">Cobertura: </span>
+            {summary.protocol_coverage === null
+              ? 'Sin valorar'
+              : PROTOCOL_COVERAGE_LABEL[summary.protocol_coverage]}
+          </div>
+          <div className="space-y-1">
+            <div className="font-medium">Técnicas aplicadas</div>
+            <BulletList items={summary.techniques_applied} />
+          </div>
         </CardContent>
       </Card>
 

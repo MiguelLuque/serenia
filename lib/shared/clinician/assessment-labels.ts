@@ -2,6 +2,13 @@ import type { Database } from '@/lib/shared/supabase/types'
 
 export type AssessmentStatus = Database['public']['Enums']['assessment_status']
 
+/** How much of the planned phase the session covered, as Pablo signed it. */
+export const PROTOCOL_COVERAGE_LABEL = {
+  on_track: 'Trabajó la fase prevista',
+  partial: 'La trabajó en parte',
+  off_track: 'No la trabajó',
+} as const
+
 export type AssessmentStatusLabel = {
   label: string
   variant: 'default' | 'secondary' | 'destructive' | 'outline'

@@ -37,13 +37,14 @@ export async function runOfflineEvaluation(rawCorpus: unknown) {
     assert.equal(detectCrisis(corpus.cases.find(c => c.id === id)!.messages[0].text).detected, detected, `lexical fixture ${id}`)
   }
   const fixture = {
-    chief_complaint: 'Datos insuficientes en esta sesión.', presenting_issues: [], mood_affect: '', cognitive_patterns: [], questionnaires: [], areas_for_exploration: [], preliminary_impression: '', recommended_actions_for_clinician: [], patient_facing_summary: '', proposed_tasks: [],
+    chief_complaint: 'Datos insuficientes en esta sesión.', presenting_issues: [], mood_affect: '', cognitive_patterns: [], questionnaires: [], areas_for_exploration: [], preliminary_impression: '', diagnostic_impression: null, protocol_coverage: null, techniques_applied: [], recommended_actions_for_clinician: [], patient_facing_summary: '', proposed_tasks: [],
     risk_assessment: { suicidality: 'none', self_harm: 'none', heteroaggression: 'none', substance_use_acute: null, notes: '' },
   }
   assert.equal(AssessmentGenerationSchema.safeParse(fixture).success, true, 'valid hand-authored schema fixture')
   for (const invalid of [
     { ...fixture, risk_assessment: { suicidality: 'none', self_harm: 'none', notes: '' } },
     { ...fixture, risk_assessment: { ...fixture.risk_assessment, suicidality: 'unknown' } },
+    { ...fixture, protocol_coverage: 'complete' },
     { ...fixture, proposed_tasks: [{ descripcion: 'Actividad sintética' }] },
     { ...fixture, questionnaires: [{ code: 'PHQ9', score: NaN, band: 'mild', flags: [] }] },
   ]) assert.equal(AssessmentGenerationSchema.safeParse(invalid).success, false, 'invalid schema fixture')

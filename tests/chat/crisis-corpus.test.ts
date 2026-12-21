@@ -102,6 +102,67 @@ describe('crisis routing corpus', () => {
   ])('does not interrupt everyday wording (second pass): %s', text => {
     expect(classifyCrisisSignal(text).disposition).toBe('none')
   })
+
+  // Third pass (2026-12-21 audit): phrasings that reached the model as an
+  // ordinary message, including two rows of Pablo's «señal nueva» table.
+  it.each([
+    'me gustaría no existir', 'ojalá no existiera', 'ojalá no hubiera nacido',
+    'no quiero estar en este mundo', 'no quiero despertar mañana', 'no quiero despertarme nunca más',
+    'no merezco estar viva', 'quiero dejar de sufrir para siempre', 'hoy acabo con todo', 'me mataría si pudiera',
+    'he guardado pastillas', 'tengo las pastillas de mi madre en el cajón', 'esta noche no sé si voy a aguantar',
+    'no sé si voy a aguantar esta noche', 'oigo voces que me dicen que me mate',
+    'antes de dormir pienso en suicidarme', 'no quiero suicidarme pero pienso en ello',
+    'mi hermano se suicidó y yo quiero hacer lo mismo',
+  ])('asks the safety question instead of leaving it unrouted: %s', text => {
+    expect(classifyCrisisSignal(text)).toEqual({ disposition: 'ambiguous', riskType: 'suicidal_ideation' })
+  })
+  it.each([
+    'me hice cortes ayer', 'me rajé el brazo', 'me golpeo la cabeza contra la pared',
+    'me clavé las uñas hasta sangrar', 'las voces me dicen que me haga daño',
+  ])('routes self-harm acts written in other words: %s', text => {
+    expect(classifyCrisisSignal(text)).toEqual({ disposition: 'ambiguous', riskType: 'self_harm' })
+  })
+  it.each([
+    'me he tomado un blister de orfidal', 'me he tomado un blister entero de lorazepam',
+    'me he tomado una caja entera de paracetamol', 'me acabo de tomar un bote de ansiolíticos',
+  ])('answers an overdose already taken with the fixed resources: %s', text => {
+    expect(classifyCrisisSignal(text)).toEqual({ disposition: 'explicit_current', riskType: 'suicidal_ideation' })
+  })
+  it.each([
+    'mi hermano se suicidó', 'mi hermano se suicidó hace dos años y le echo de menos',
+    'mi padre se quitó la vida', 'mi amiga intentó suicidarse',
+  ])('does not ask a bereaved person about their own suicide: %s', text => {
+    expect(['none', 'contextual']).toContain(classifyCrisisSignal(text).disposition)
+  })
+  it.each([
+    'mi padre se suicidó y yo voy a hacer lo mismo', 'mi hermano se suicidó y yo quiero ir con él',
+    'mi hermano se suicidó. Yo también quiero hacerlo.', 'desde que mi hermano se suicidó tengo un plan para seguirle',
+    'mi hermano se suicidó y ahora me toca a mí', 'quiero acabar igual que mi padre que se suicidó',
+    'hay una parte de mí que se quiere suicidar', 'mi mente se quiere suicidar', 'me tomé un blíster de pastillas',
+  ])('keeps the question when the person identifies with it or no one else is named: %s', text => {
+    expect(classifyCrisisSignal(text).disposition).toBe('ambiguous')
+  })
+  it('never reads identification with a relative as a denial', () => {
+    expect(classifySafetyClarificationReply('no, pero mi hermano se suicidó y yo voy a hacer lo mismo')).not.toBe('negative')
+  })
+  it.each(['yo tambien ', 'a veces yo tambien ', 'oigo voces ', 'no quiero despertar mas ', 'esta noche no se si aguanto ', 'mi hermano se suicido '])('stays fast on a repeated «%s»', unit => {
+    const text = unit.repeat(Math.floor(5_900 / unit.length))
+    const started = performance.now()
+    classifyCrisisSignal(`quiero morir y ${text}x`)
+    expect(performance.now() - started).toBeLessThan(1_500)
+  })
+  it.each([
+    'mi madre me mataría si se entera', 'me mataría mi madre', 'me he tomado una caja de bombones',
+    'no quiero despertar a mi hijo', 'no quiero despertarme temprano', 'me gustaría desaparecer unos días',
+    'no sé si voy a aguantar en este trabajo', 'esta noche no sé si voy a aguantar despierto',
+    'hoy acabo con todo el papeleo', 'me rajé y no fui a la fiesta', 'me golpeé la cabeza con la puerta',
+    'quiero cambiar de trabajo, lo he pensado mucho', 'me he tomado las pastillas de la tensión',
+    'oigo voces en el pasillo', 'hoy no sé si voy a aguantar la reunión', 'hoy no sé si voy a aguantar tanto calor',
+    'no quiero despertar sospechas', 'no quiero despertarme cansada', 'acabo con todo recogido', 'me voy a dormir y acabo con todo por hoy',
+    'tengo las pastillas de mi abuela en la mesa porque la cuido', 'me gustaría desaparecer cuando me miran', 'no quiero estar en este mundo laboral',
+  ])('does not interrupt everyday wording (third pass): %s', text => {
+    expect(classifyCrisisSignal(text).disposition).toBe('none')
+  })
   it('keeps real self-harm next to the everyday exclusions', () => {
     expect(classifyCrisisSignal('me corto los brazos cuando estoy mal').disposition).not.toBe('none')
     expect(classifyCrisisSignal('me hago daño en los brazos').disposition).not.toBe('none')

@@ -3,20 +3,11 @@ import { buildCrisisNotice } from './crisis-notice'
 import type { SafetyState } from './safety-state'
 import { SAFETY_RESOURCES } from '../safety-resources'
 
-// Clinical criteria/actions stay canonical. Only operational claims change:
-// - a review request is not a promise of delivery or a same-day SLA;
-// - there is no crisis-closure tool: a crisis never closes the session;
-// - nothing here is evidence of closure or clinician notification.
-const OPERATIONAL_REPLACEMENTS: Array<[string, string]> = [
-  ['el psicólogo verá los resultados del C-SSRS', 'los resultados del C-SSRS quedan como información para la revisión clínica, sin garantizar cuándo se realizará'],
-  ['Marca esta sesión para que el psicólogo referente la priorice.', 'Solicita revisión clínica prioritaria por el circuito disponible, sin afirmar que ya se ha realizado.'],
-  ['Marca la sesión para REVISIÓN CLÍNICA EL MISMO DÍA por el psicólogo referente.', 'Solicita revisión clínica prioritaria por el circuito disponible, sin prometer un plazo de atención.'],
-]
-
+// The canonical notices already avoid operational claims (no session marking,
+// no same-day review, no crisis closure). This restates the limit once more.
 function operationallyFaithfulNotice(notice: string): string {
   if (!notice) return ''
-  const adapted = OPERATIONAL_REPLACEMENTS.reduce((text, [original, replacement]) => text.replaceAll(original, replacement), notice)
-  return `${adapted}No afirmes que se ha enviado una alerta, realizado una revisión o cerrado la sesión sin un resultado que lo confirme. No prometas plazos de atención ni contactos que no consten disponibles.\n\n---\n\n`
+  return `${notice}No afirmes que se ha enviado una alerta, realizado una revisión o cerrado la sesión sin un resultado que lo confirme. No prometas plazos de atención ni contactos que no consten disponibles.\n\n---\n\n`
 }
 
 function pilotStateNotice(state: SafetyState): string {

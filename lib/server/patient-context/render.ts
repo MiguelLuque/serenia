@@ -68,10 +68,21 @@ function renderList(items: string[], maxLen: number, maxItems: number): string[]
 
 // ── Patient header ───────────────────────────────────────────────────────────
 
+const PRONOUN_LABELS: Record<NonNullable<PatientIntake['pronouns']>, string> = {
+  el: 'él',
+  ella: 'ella',
+  elle: 'elle',
+  prefer_not_say: 'prefiere no decirlo',
+}
+
 function renderPatientLine(
   ctx: PatientContext,
 ): string {
-  const name = truncate(ctx.patient.displayName ?? 'el paciente', 100)
+  // The intake block only travels in the first session. Without the informal
+  // name and the pronouns here, later sessions fell back to the account name
+  // and to a generic feminine that Pablo ruled out.
+  const name = truncate(ctx.intake?.informalName.trim() || ctx.patient.displayName || 'el paciente', 100)
+  const pronounsPart = ctx.intake?.pronouns ? ` Pronombres: ${PRONOUN_LABELS[ctx.intake.pronouns]}.` : ''
   const agePart = ctx.patient.age !== null ? `, ${ctx.patient.age} años` : ''
   const sessionPart = `Sesión nº ${ctx.sessionNumber}`
   const daysPart =
@@ -79,7 +90,19 @@ function renderPatientLine(
       ? ` (han pasado ${ctx.previousSession.daysAgo} días desde la anterior)`
       : ''
 
-  return `Paciente: ${name}${agePart}. ${sessionPart}${daysPart}.`
+  return `Paciente: ${name}${agePart}.${pronounsPart} ${sessionPart}${daysPart}.${missedWeekLine(ctx)}`
+}
+
+/**
+ * Pablo's protocol is weekly (ADR-024 §8). A gap of more than ten days leaves
+ * room for an ordinary change of day before treating the week as missed. The
+ * phase does not advance on its own, so the pending session is resumed.
+ */
+const MISSED_WEEK_DAYS = 10
+
+function missedWeekLine(ctx: PatientContext): string {
+  if (ctx.protocolCompleted || ctx.previousSession === null || ctx.previousSession.daysAgo <= MISSED_WEEK_DAYS) return ''
+  return '\nEl ritmo previsto es semanal y ha pasado más tiempo: después de saludar, pregunta con interés y sin juzgar qué ha pasado estas semanas, valida la respuesta y retomad la sesión que tocaba.'
 }
 
 // ── Pending tasks ────────────────────────────────────────────────────────────
@@ -139,7 +162,7 @@ function renderRiskAssessment(
 const TIER_A_INSTRUCTIONS = `Instrucciones para esta sesión:
 - Esto es un contexto heredado; no presumas continuidad en tu primer mensaje.
 - En tu PRIMER mensaje está prohibido citar contenido concreto del snapshot (tareas, síntomas, puntuaciones, nombres). Abre con una invitación abierta.
-- A partir del tercer turno, si el paciente no ha abierto tema por su cuenta y la conversación ha llegado a una pausa natural, puedes ofrecer un puente hacia UN (no dos) acuerdo pendiente, como opción y no como agenda: "si te apetece, podemos mirar cómo fue lo de X, o si prefieres empezar por otra cosa, también".
+- Cuando te haya contado cómo viene (segundo o tercer mensaje), revisa UNA tarea pendiente, si consta alguna aquí, antes del foco: cómo fue, qué notó, qué le costó. Sin juzgar: si no la hizo, interésate por qué se interpuso. Si trae algo urgente o prefiere otra cosa, eso va primero.
 - Si el paciente contradice el snapshot, valida primero ("tienes razón, gracias por aclararlo"), no justifiques la fuente, y sigue por donde él lleva.
 - No cites al clínico, no cites diagnósticos ni hipótesis clínicas, no repitas datos privados como muestra de memoria.
 - No re-explores en profundidad lo ya mapeado en el snapshot.`
@@ -151,7 +174,7 @@ const HISTORIC_EXTRA_INSTRUCTION =
 
 const TIER_B_INSTRUCTIONS = `Instrucciones para esta sesión:
 - Este resumen NO está revisado por un clínico. Úsalo solo para no empezar completamente en frío. No cites hipótesis clínicas ni diagnósticos — no hay ninguno validado.
-- Mismas reglas de apertura que con contexto validado: turn 1 sin referencias concretas, ofrece puente solo a partir del turn 3, valida si el paciente contradice.`
+- Mismas reglas de apertura que con contexto validado: primer mensaje sin referencias concretas; en el segundo o tercero, pregunta cómo fue lo que acordasteis, sin nombrar una tarea que no conste y sin juzgar; valida si el paciente contradice.`
 
 // ── Block assembly helpers ────────────────────────────────────────────────────
 
@@ -469,6 +492,27 @@ export function renderPatientContextBlock(ctx: PatientContext): string {
   return renderPatientContextBlockWithMeta(ctx).block
 }
 
+const CLINICIAN_NOTES_LIMIT = 1000
+
+/**
+ * Notes written by the clinician when reviewing the last report. The review
+ * screen tells them these reach the agent in later sessions; until now they
+ * were stored and never read. Only a recent, reviewed report feeds them, and
+ * they stay outside the 2500-character block so neither displaces the other.
+ */
+export function renderClinicianNotesBlock(ctx: PatientContext): string {
+  const notes = ctx.tier === 'tierA' ? ctx.validated?.clinicalNotes?.trim() : ''
+  if (!notes) return ''
+  return `[NOTAS DEL PSICÓLOGO QUE SUPERVISA EL CASO — SOLO PARA TI]
+${truncate(notes, CLINICIAN_NOTES_LIMIT)}
+
+Úsalas para orientar la sesión. No las cites y no reveles diagnósticos, hipótesis ni valoraciones que contengan. Si te pregunta por ellas, di con naturalidad que no puedes compartir detalles de la revisión profesional. No sustituyen el protocolo de seguridad ni tus límites. Solo si las notas dicen que el psicólogo ya ha hablado con esta persona y consta su nombre, puedes llamarle por su nombre; si no, es «el psicólogo que supervisa tu caso».
+
+---
+
+`
+}
+
 export function computeRiskOpeningNotice(ctx: PatientContext): string | null {
   switch (ctx.riskState) {
     case 'none':
@@ -483,13 +527,6 @@ export function computeRiskOpeningNotice(ctx: PatientContext): string | null {
 }
 
 // ── Plan 8 T3.4 — Intake clínico (primera sesión) ────────────────────────────
-
-const PRONOUN_LABELS: Record<NonNullable<PatientIntake['pronouns']>, string> = {
-  el: 'él',
-  ella: 'ella',
-  elle: 'elle',
-  prefer_not_say: 'prefiere no decirlo',
-}
 
 /**
  * Renderiza el bloque [INTAKE INICIAL DEL PACIENTE] usado en la primera

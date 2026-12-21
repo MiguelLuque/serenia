@@ -145,6 +145,7 @@ describe('buildCrisisNotice — cssrs_moderate_risk (ideación con método sin p
     expect(out).toContain('[CONTEXTO DE SEGURIDAD — C-SSRS RIESGO MODERADO]')
     expect(out).toContain('Refuerza activamente la red de apoyo')
     expect(out).toContain('NO cierres en crisis')
+    expect(out).not.toContain('Marca esta sesión')
     expect(out).not.toContain('[RE-ESCALADA')
   })
 
@@ -165,7 +166,10 @@ describe('buildCrisisNotice — cssrs_high_risk (intención sin plan)', () => {
     const out = buildCrisisNotice({ safetyState: state, crisis: noCrisis() })
     expect(out).toContain('[CONTEXTO DE SEGURIDAD — C-SSRS RIESGO ALTO]')
     expect(out).toContain('Línea 024')
-    expect(out).toContain('REVISIÓN CLÍNICA EL MISMO DÍA')
+    expect(out).toContain('señal prioritaria para la revisión profesional')
+    // The model has no tool to flag a session or warn anyone.
+    expect(out).not.toContain('Marca la sesión')
+    expect(out).not.toContain('MISMO DÍA')
   })
 
   it('crisis con alta señal NO añade RE-ESCALADA (banda alta ya activa)', () => {

@@ -249,7 +249,7 @@ describe('Task11 exported legacy writer uses persisted questionnaire facts', () 
 
 describe('legacy report writer through direct Anthropic', () => {
   const validReport = {
-    chief_complaint: 'Datos insuficientes en esta sesión.', presenting_issues: [], mood_affect: '', cognitive_patterns: [], questionnaires: [], areas_for_exploration: [], preliminary_impression: '', recommended_actions_for_clinician: [], patient_facing_summary: '', proposed_tasks: [],
+    chief_complaint: 'Datos insuficientes en esta sesión.', presenting_issues: [], mood_affect: '', cognitive_patterns: [], questionnaires: [], areas_for_exploration: [], preliminary_impression: '', diagnostic_impression: null, protocol_coverage: null, techniques_applied: [], recommended_actions_for_clinician: [], patient_facing_summary: '', proposed_tasks: [],
     risk_assessment: { suicidality: 'none', self_harm: 'none', heteroaggression: 'none', substance_use_acute: null, notes: '' },
   }
   async function run(text: string, status = 200, stopReason = 'end_turn') {

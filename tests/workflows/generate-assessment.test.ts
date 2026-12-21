@@ -216,6 +216,9 @@ const summaryResult = {
   questionnaires: [],
   areas_for_exploration: ['antecedentes familiares'],
   preliminary_impression: 'Sintomatología consistente con ánimo bajo leve.',
+  diagnostic_impression: null,
+  protocol_coverage: null,
+  techniques_applied: [],
   recommended_actions_for_clinician: ['seguimiento en 1 semana'],
   patient_facing_summary: 'Gracias por compartir esto hoy.',
 }
@@ -255,6 +258,20 @@ describe('generateAssessmentWorkflow', () => {
       expect(JSON.stringify(logs.mock.calls)).toContain('assessment_generation_failed')
       expect(JSON.stringify(logs.mock.calls)).not.toContain(marker)
     } finally { logs.mockRestore() }
+  })
+  it('reports a session as long as the chat allows, with its phase in the prompt and in the row', async () => {
+    generateObjectMock.mockResolvedValue({ object: { ...summaryResult, diagnostic_impression: 'Impresiona X' }, usage: {} })
+    const supabase = makeSupabase({
+      clinical_sessions: { rows: makeSession({ protocol_phase: 3 }) }, assessments: { rows: null },
+      messages: { rows: makeMessages(80) }, questionnaire_instances: { rows: [] }, risk_events: { rows: [] },
+    })
+    createServiceRoleClientMock.mockReturnValue(supabase)
+    const summary = await generateAssessmentStep(makeSession())
+    expect(summary).toMatchObject({ protocol_phase: 3, diagnostic_impression: 'Impresiona X' })
+    const { prompt } = generateObjectMock.mock.calls.at(-1)![0]
+    expect(prompt).toContain('Sesión 3: Pensamientos automáticos')
+    expect(prompt).toContain('msg 0')
+    expect(prompt).toContain('msg 159')
   })
   it('makes one real SDK transport attempt on retryable 503 with the report policy', async () => {
     const { gateway, requests } = retryableGateway()
@@ -315,7 +332,7 @@ describe('generateAssessmentWorkflow', () => {
         assessment_type: 'closure',
         status: 'draft_ai',
         generated_by: 'ai',
-        summary_json: summaryResult,
+        summary_json: { ...summaryResult, protocol_phase: null },
       }),
     )
   })
@@ -995,7 +1012,7 @@ describe('Task11 deterministic questionnaire facts in active reports', () => {
 describe('closure report through direct Anthropic', () => {
   const KEY = 'sentinel-anthropic-key-report'
   const validReport = {
-    chief_complaint: 'Datos insuficientes en esta sesión.', presenting_issues: [], mood_affect: '', cognitive_patterns: [], questionnaires: [], areas_for_exploration: [], preliminary_impression: '', recommended_actions_for_clinician: [], patient_facing_summary: '', proposed_tasks: [],
+    chief_complaint: 'Datos insuficientes en esta sesión.', presenting_issues: [], mood_affect: '', cognitive_patterns: [], questionnaires: [], areas_for_exploration: [], preliminary_impression: '', diagnostic_impression: null, protocol_coverage: null, techniques_applied: [], recommended_actions_for_clinician: [], patient_facing_summary: '', proposed_tasks: [],
     risk_assessment: { suicidality: 'none', self_harm: 'none', heteroaggression: 'none', substance_use_acute: null, notes: '' },
   }
   const reply = (body: unknown, stopReason = 'end_turn') => Response.json({ id: 'msg_fictional', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text', text: typeof body === 'string' ? body : JSON.stringify(body) }], stop_reason: stopReason, stop_sequence: null, usage: { input_tokens: 100, output_tokens: 50 } })

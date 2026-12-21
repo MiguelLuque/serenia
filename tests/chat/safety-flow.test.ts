@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { chatHarness } from '../helpers/chat-harness'
+import { MAX_CONTEXT_CHARS } from '@/lib/server/chat/request-boundary'
 describe('safety notices and final input precedence',()=>{
   it.each([
     [{kind:'cssrs_negative'},'C-SSRS NEGATIVO YA APLICADO'],
@@ -97,7 +98,7 @@ describe('safety notices and final input precedence',()=>{
     expect(h.state.captured).toHaveLength(0)
   })
   it('does not silently drop early context; crisis has a deterministic safe response even over budget',async()=>{
-    const h=await chatHarness(); h.state.rows.push({id:'early',role:'user',parts:[{type:'text',text:'x'.repeat(80001)}]})
+    const h=await chatHarness(); h.state.rows.push({id:'early',role:'user',parts:[{type:'text',text:'x'.repeat(MAX_CONTEXT_CHARS+1)}]})
     expect((await h.post()).status).toBe(503)
     // Resolve the pending failed turn with the same ID in a fresh bounded fixture.
     const crisis=await chatHarness(); crisis.state.rows.push(...h.state.rows.slice(0,1))

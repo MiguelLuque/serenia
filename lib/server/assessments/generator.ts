@@ -7,12 +7,18 @@ import { resolveTaskModel } from '@/lib/server/llm/model-resolver'
 import { getClinicalReportPrompt } from '@/lib/server/llm/prompts'
 import { loadQuestionnaireFacts } from './questionnaire-facts'
 import { formatRiskEventForAssessment } from './risk-observation'
+import { finalizeGeneratedSummary, loadReportProtocolContext } from './protocol-context'
 
 type Supabase = SupabaseClient<Database>
 type AssessmentRow = Database['public']['Tables']['assessments']['Row']
 
 const MIN_USER_MESSAGES = 3
-const MAX_TRANSCRIPT_MESSAGES = 60
+/**
+ * Longest transcript a report accepts. The chat admits up to 160 stored
+ * messages (`checkContextBudget`), so a lower limit here left long sessions
+ * without a report, and regenerating them failed the same way.
+ */
+export const MAX_TRANSCRIPT_MESSAGES = 160
 
 export const ProposedTaskSchema = z.object({
   descripcion: z.string().min(3).max(500),
@@ -71,6 +77,9 @@ const AssessmentCoreFields = {
   patient_facing_summary: z.string(),
 } as const
 
+export const PROTOCOL_COVERAGE = ['on_track', 'partial', 'off_track'] as const
+export type ProtocolCoverage = (typeof PROTOCOL_COVERAGE)[number]
+
 // Schema used by `generateObject` for OpenAI strict structured outputs: every
 // property must appear in `required`, so `proposed_tasks` and the new
 // risk_assessment fields have NO defaults here. The LLM is instructed to emit
@@ -78,16 +87,28 @@ const AssessmentCoreFields = {
 export const AssessmentGenerationSchema = z.object({
   ...AssessmentCoreFields,
   risk_assessment: RiskAssessmentGenerationSchema,
+  // Clinician-only fields signed by Pablo (ADR-024 §9). The patient reads the
+  // report through an RPC that returns `patient_facing_summary` alone.
+  diagnostic_impression: z.string().nullable(),
+  protocol_coverage: z.enum(PROTOCOL_COVERAGE).nullable(),
+  techniques_applied: z.array(z.string()),
   proposed_tasks: z.array(ProposedTaskSchema),
 })
 
 // Schema used at load boundaries (parsing stored `summary_json`). Legacy rows
 // that predate Plan 6 lack `proposed_tasks`; legacy rows that predate Plan 7
-// T4 lack `heteroaggression` and `substance_use_acute`. Defaults keep those
+// T4 lack `heteroaggression` and `substance_use_acute`; those before v1.3.0
+// lack the clinician-only protocol and diagnostic fields. Defaults keep those
 // rows parseable without a BD migration (summary_json is jsonb).
 export const AssessmentSchema = z.object({
   ...AssessmentCoreFields,
   risk_assessment: RiskAssessmentLoadSchema,
+  diagnostic_impression: z.string().nullable().default(null),
+  // Copied from `clinical_sessions` when the report is generated, never
+  // written by the model. Null in older reports.
+  protocol_phase: z.number().int().min(1).max(8).nullable().default(null),
+  protocol_coverage: z.enum(PROTOCOL_COVERAGE).nullable().default(null),
+  techniques_applied: z.array(z.string()).default([]),
   proposed_tasks: z.array(ProposedTaskSchema).default([]),
 })
 
@@ -105,7 +126,7 @@ export async function generateAssessment(
 ): Promise<AssessmentRow> {
   const { data: session, error: sessionError } = await supabase
     .from('clinical_sessions')
-    .select('id, user_id, conversation_id, opened_at, closed_at, closure_reason')
+    .select('id, user_id, conversation_id, opened_at, closed_at, closure_reason, protocol_phase')
     .eq('id', sessionId)
     .single()
 
@@ -167,8 +188,13 @@ export async function generateAssessment(
     ? `Cierre de sesión: ${session.closure_reason}.`
     : 'Sesión sin motivo de cierre registrado.'
 
+  const protocol = await loadReportProtocolContext(supabase, session)
+
   const userPrompt = [
     closureNote,
+    '',
+    '## Sesión actual',
+    protocol.block,
     '',
     '## Transcripción (últimos mensajes)',
     transcript || '(sin transcripción)',
@@ -213,7 +239,7 @@ export async function generateAssessment(
       assessment_type: 'closure',
       status: 'draft_ai',
       generated_by: 'ai',
-      summary_json: { ...summary, questionnaires: questionnaireFacts.map(fact => fact.report) } as unknown as NonNullable<Json>,
+      summary_json: finalizeGeneratedSummary(summary, protocol, questionnaireFacts.map(fact => fact.report)) as unknown as NonNullable<Json>,
     })
     .select()
     .single()

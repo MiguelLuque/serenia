@@ -154,7 +154,10 @@ function cssrsResultState(
     case 'negative': return { kind: 'cssrs_negative', scoredAt }
     default:
       if (strict) throw new Error('safety_state_unavailable')
-      return { kind: 'cssrs_negative', scoredAt }
+      // An unreadable band is not a negative screen: reading it as one would
+      // tell the model that suicide risk was already ruled out today.
+      console.error('[safety-state] unknown C-SSRS band')
+      return { kind: 'never_assessed' }
   }
 }
 
@@ -200,15 +203,16 @@ async function getStrictSessionSafetyState(supabase: Supabase, sessionId: string
  * Deriva el `SafetyState` actual de la sesión.
  *
  * Lógica:
- *  1. Query a `questionnaire_instances` filtrada por la sesión y por
- *     `created_at >= openedAt` (descendente). El C-SSRS más reciente gana
- *     y se mapea a la variante apropiada según su scoring (severity_band
- *     + flag `acute_risk` para detectar override behaviorRecent).
+ *  1. Se resuelve la definición C-SSRS activa y se busca su instancia más
+ *     reciente en la sesión (`created_at >= openedAt`). Otro cuestionario
+ *     posterior nunca la oculta. Se mapea a la variante apropiada según su
+ *     scoring (severity_band + flag `acute_risk` para behaviorRecent). Una
+ *     banda desconocida es `never_assessed`, nunca un negativo.
  *  2. Si no hay C-SSRS relevante, caemos al fallback heurístico textual
  *     sobre `messages` (último assistant que dijo "Línea 024" / "estás
  *     a salvo" + al menos una respuesta user posterior).
  *  3. Modo base: errores → `never_assessed` con `console.error`.
- *     `strict: true` selecciona la definición C-SSRS activa primero y lanza
+ *     `strict: true` lanza
  *     ante lecturas fallidas, resultado ausente o banda/flags no interpretables.
  *
  * Decisión deliberada: NO contemplamos `phq9_item9_clean` ni una variante
@@ -223,75 +227,58 @@ export async function getSessionSafetyState(
 ): Promise<SafetyState> {
   if (options.strict) return getStrictSessionSafetyState(supabase, sessionId, openedAt)
   try {
-    // 1. Buscamos el cuestionario más reciente (cualquier estado relevante)
-    //    de la sesión actual.
-    const { data: instances, error: instancesError } = await supabase
-      .from('questionnaire_instances')
-      .select(
-        'id, questionnaire_id, status, created_at, scored_at',
-      )
-      .eq('session_id', sessionId)
-      .gte('created_at', openedAt)
-      .in('status', ['proposed', 'in_progress', 'scored'])
-      .order('created_at', { ascending: false })
-      .limit(1)
+    // 1. El C-SSRS se selecciona ANTES de limitar. Mirar «el último
+    //    cuestionario de cualquier tipo» ocultaba un C-SSRS agudo en cuanto se
+    //    proponía o puntuaba después un PHQ-9 o un GAD-7.
+    const { data: definition, error: definitionError } = await supabase
+      .from('questionnaire_definitions')
+      .select('id')
+      .eq('code', 'CSSRS')
+      .eq('is_active', true)
       .maybeSingle()
 
-    if (instancesError) {
-      console.error('[safety-state] questionnaire_instances query failed', instancesError)
-      return { kind: 'never_assessed' }
-    }
-
-    if (instances) {
-      // Definition lookup (necesitamos el `code` para distinguir C-SSRS).
-      const { data: definition, error: defError } = await supabase
-        .from('questionnaire_definitions')
-        .select('code')
-        .eq('id', instances.questionnaire_id)
-        .single()
-
-      if (defError || !definition) {
-        console.error('[safety-state] questionnaire_definitions query failed', defError)
-        // Caemos al fallback textual por si C-SSRS no es identificable.
-        return await deriveTextualCheckState(supabase, sessionId)
-      }
-
-      // Pending (proposed / in_progress) — solo nos importa para C-SSRS.
-      if (instances.status !== 'scored') {
-        if (definition.code === 'CSSRS') {
-          return {
-            kind: 'cssrs_pending',
-            proposedAt: instances.created_at,
-          }
-        }
-        // PHQ-9 / GAD-7 / otros propuestos sin contestar no afectan al
-        // cribado de seguridad — caemos al fallback textual.
-        return await deriveTextualCheckState(supabase, sessionId)
-      }
-
-      // status === 'scored'
-      if (definition.code === 'CSSRS') {
-        const { data: result, error: resultError } = await supabase
-          .from('questionnaire_results')
-          .select('severity_band, flags_json')
-          .eq('instance_id', instances.id)
-          .single()
-
-        if (resultError || !result) {
-          console.error('[safety-state] questionnaire_results query failed', resultError)
-          return { kind: 'never_assessed' }
-        }
-
-        return cssrsResultState(instances, result)
-      }
-
-      // Cualquier otro cuestionario scored (PHQ-9, GAD-7, BDI-II, BAI)
-      // cae al fallback textual: pueden coexistir con un check textual.
+    if (definitionError || !definition) {
+      console.error('[safety-state] questionnaire_definitions query failed', definitionError)
       return await deriveTextualCheckState(supabase, sessionId)
     }
 
-    // 2. Sin instancia relevante → fallback heurístico textual.
-    return await deriveTextualCheckState(supabase, sessionId)
+    const { data: instance, error: instanceError } = await supabase
+      .from('questionnaire_instances')
+      .select('id, questionnaire_id, status, created_at, scored_at')
+      .eq('session_id', sessionId)
+      .eq('questionnaire_id', definition.id)
+      .gte('created_at', openedAt)
+      .in('status', ['proposed', 'in_progress', 'scored'])
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (instanceError) {
+      console.error('[safety-state] questionnaire_instances query failed', instanceError)
+      return { kind: 'never_assessed' }
+    }
+
+    // 2. Sin C-SSRS en la sesión → fallback heurístico textual. PHQ-9, GAD-7,
+    //    BDI-II y BAI no cuentan como cribado de seguridad.
+    if (!instance) return await deriveTextualCheckState(supabase, sessionId)
+
+    if (instance.status !== 'scored') {
+      return { kind: 'cssrs_pending', proposedAt: instance.created_at }
+    }
+
+    const { data: result, error: resultError } = await supabase
+      .from('questionnaire_results')
+      .select('severity_band, flags_json')
+      .eq('instance_id', instance.id)
+      .single()
+
+    if (resultError || !result) {
+      console.error('[safety-state] questionnaire_results query failed', resultError)
+      return { kind: 'never_assessed' }
+    }
+
+    return cssrsResultState(instance, result)
   } catch (err) {
     console.error('[safety-state] unexpected error', err)
     return { kind: 'never_assessed' }

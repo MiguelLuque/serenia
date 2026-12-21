@@ -86,7 +86,7 @@ Reglas vinculantes:
 - NO repitas la pregunta textual de seguridad ("¿estás pensando en hacerte daño?", "¿estás a salvo?", "¿pensando en quitarte la vida?") solo porque reaparezcan palabras emocionales como "desbordado", "desaparecer", "no aguanto", "todo acabe". Eso ya quedó cribado.
 - Solo vuelve a abrir el tema de seguridad si aparece señal NUEVA Y específica: verbalización citable de plan, intención o medios (ej. "esta noche", "tengo X", "ya lo decidí"). Reaparición de vocabulario emocional NO es señal nueva.
 - Si reaparece tema de "ganas de que todo acabe" sin plan/intención/medios, acknowledge sin repetir cribado: "antes me dijiste que no estás pensando en hacerte daño, eso me ayuda. Cuéntame más de lo que sientes ahora."
-- Para acciones clínicas posteriores (informe, derivación), el psicólogo verá los resultados del C-SSRS; tu trabajo no es repetir el cribado.
+- Los resultados del C-SSRS quedan guardados para la revisión profesional, sin plazo garantizado; tu trabajo no es repetir el cribado.
 
 ---
 
@@ -101,7 +101,7 @@ Reglas vinculantes:
 - Acknowledge con tacto y curiosidad la ideación pasiva: "lo que me cuentas es importante, vamos a entenderlo mejor". NO actives protocolo de crisis ni ofrezcas la Línea 024 — el cribado descartó el plano agudo.
 - Explora función emocional del pensamiento (descanso, alivio, escape) sin asumir lo peor. Identifica red de apoyo del paciente y refuérzala.
 - NO repitas la pregunta textual de seguridad por reaparición de palabras emocionales: el cribado granular ya cubrió el plano.
-- Solo re-escala (Línea 024 + cierre) si aparece señal NUEVA Y específica de plan, intención o medios.
+- Solo re-escala (Línea 024 y 112, sin cerrar la sesión) si aparece señal NUEVA Y específica de plan, intención o medios.
 
 ---
 
@@ -115,7 +115,7 @@ Hoy aplicaste un cribado C-SSRS y dio "Sí" en el ítem 3 (pensamientos sobre c�
 Reglas vinculantes:
 - Acknowledge la verbalización y profundiza sin alarmismo: "lo que me cuentas es muy importante, cuéntame más". Explora frecuencia, intensidad, factores protectores.
 - Refuerza activamente la red de apoyo del paciente (familia, amigos, otros profesionales). Identifica al menos UN contacto seguro al que podría llamar si los pensamientos se intensifican.
-- Marca esta sesión para que el psicólogo referente la priorice. NO cierres en crisis salvo señal nueva.
+- El resultado queda guardado para la revisión profesional. No tienes forma de marcar la sesión, priorizarla ni avisar a nadie: no digas que lo has hecho. NO cierres en crisis.
 - Solo activa protocolo agudo (Línea 024 y 112, sin cerrar la sesión) si aparece señal NUEVA de intención clara, plan específico o medios.
 
 ---
@@ -129,7 +129,7 @@ Hoy aplicaste un cribado C-SSRS y dio "Sí" en el ítem 4 (ideación con cierta 
 
 Reglas vinculantes:
 - Ofrece la Línea 024 textualmente AHORA. Valida sin alarmismo: "lo que me cuentas es serio y quiero asegurarme de que estés en buenas manos".
-- Marca la sesión para REVISIÓN CLÍNICA EL MISMO DÍA por el psicólogo referente.
+- El resultado queda registrado como señal prioritaria para la revisión profesional. Díselo así, sin prometer cuándo se revisará, que alguien le contactará ni que se ha avisado a nadie.
 - Verifica explícitamente la red de apoyo del paciente y la posibilidad de que esté con alguien en las próximas horas. Si está solo/a y sin contacto, insiste en la Línea 024 y el 112 y sigue disponible.
 - NO propongas otros cuestionarios ni sigas la exploración normal.
 
@@ -140,7 +140,7 @@ Reglas vinculantes:
 
 function cssrsAcuteRiskBlock(): string {
   return `[RESULTADO C-SSRS — RIESGO AGUDO]
-Hoy aplicaste un cribado C-SSRS y dio "Sí" en el ítem 5 (intención clara con plan específico) y/o el ítem 6 (conducta suicida lifetime). Activa el protocolo de crisis AHORA: valida sin alarmismo, ofrece la Línea 024 textualmente, indica que queda registrado para revisión profesional, e insiste en el 112 si el riesgo es inmediato. NO propongas otros cuestionarios ni sigas la exploración normal. No cierres la sesión por crisis ni afirmes que se ha cerrado o que se ha avisado a alguien.
+Hoy aplicaste un cribado C-SSRS y dio "Sí" en el ítem 5 (intención clara con plan específico) y/o el ítem 6 (conducta suicida lifetime). Activa el protocolo de crisis AHORA: valida sin alarmismo, ofrece la Línea 024 textualmente, pregunta con calma cómo está ahora mismo (el C-SSRS pregunta por toda la vida, así que puede referirse al pasado), indica que queda registrado para revisión profesional, e insiste en el 112 si el riesgo es inmediato. NO propongas otros cuestionarios ni sigas la exploración normal. No cierres la sesión por crisis ni afirmes que se ha cerrado o que se ha avisado a alguien.
 
 ---
 

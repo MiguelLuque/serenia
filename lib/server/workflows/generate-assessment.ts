@@ -8,15 +8,16 @@ import { resolveTaskModel } from '@/lib/server/llm/model-resolver'
 import { getClinicalReportPrompt } from '@/lib/server/llm/prompts'
 import { formatRiskEventForAssessment } from '@/lib/server/assessments/risk-observation'
 import { loadQuestionnaireFacts } from '@/lib/server/assessments/questionnaire-facts'
+import { finalizeGeneratedSummary, loadReportProtocolContext } from '@/lib/server/assessments/protocol-context'
 import {
   AssessmentGenerationSchema,
+  MAX_TRANSCRIPT_MESSAGES,
   type AssessmentSummary,
 } from '@/lib/server/assessments/generator'
 
 type Supabase = SupabaseClient<Database>
 
 const MIN_USER_MESSAGES = 3
-const MAX_TRANSCRIPT_MESSAGES = 60
 const MAX_TRANSCRIPT_CHARS = 80_000
 
 export type RejectionContext = {
@@ -217,7 +218,7 @@ export async function generateAssessmentStep(
 
   // Each durable retry rechecks the relationship before elevated reads.
   const { data: current, error: sessionError } = await supabase.from('clinical_sessions')
-    .select('user_id, conversation_id, status').eq('id', session.id).maybeSingle()
+    .select('user_id, conversation_id, status, closed_at, protocol_phase').eq('id', session.id).maybeSingle()
   if (sessionError) throw sessionError
   if (!current || current.status !== 'closed' || current.user_id !== session.user_id || current.conversation_id !== session.conversation_id) {
     throw new FatalError('Session ownership changed')
@@ -289,8 +290,13 @@ export async function generateAssessmentStep(
     ? `Cierre de sesión: ${session.closure_reason}.`
     : 'Sesión sin motivo de cierre registrado.'
 
+  const protocol = await loadReportProtocolContext(supabase, current)
+
   const sections = [
     closureNote,
+    '',
+    '## Sesión actual',
+    protocol.block,
     '',
     '## Transcripción (últimos mensajes)',
     transcript || '(sin transcripción)',
@@ -337,7 +343,7 @@ export async function generateAssessmentStep(
     requestedModel: policy.modelId,
   })
 
-  return { ...summary, questionnaires: questionnaireFacts.map(fact => fact.report) } as AssessmentSummary
+  return finalizeGeneratedSummary(summary, protocol, questionnaireFacts.map(fact => fact.report))
 }
 generateAssessmentStep.maxRetries = 3
 

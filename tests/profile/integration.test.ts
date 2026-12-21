@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { chatHarness } from '../helpers/chat-harness'
+import { MAX_CONTEXT_CHARS } from '@/lib/server/chat/request-boundary'
 const id = '11111111-1111-4111-8111-111111111111'
 const memory = { enabled: true, pending_jobs: 0, failed_jobs: 0, observations: [{ id, category: 'preference', quote: 'Prefiero conversar despacio', status: 'confirmed', time_scope: 'current', source_created_at: '2026-10-01T12:00:00Z', updated_at: '2026-10-01T12:00:00Z', source_message_id: id, session_id: id, supersedes_id: null, disputed: false }] }
 afterEach(() => vi.unstubAllEnvs())
@@ -64,7 +65,7 @@ describe('chat admission and isolated profile context', () => {
   it('omits optional memory if it would overflow an otherwise valid existing chat context', async () => {
     vi.stubEnv('FEATURE_PROGRESSIVE_PROFILE', 'on')
     const harness = await chatHarness()
-    harness.state.rows.push({ id: 'previous-assistant', role: 'assistant', parts: [{ type: 'text', text: 'x'.repeat(78800) }] })
+    harness.state.rows.push({ id: 'previous-assistant', role: 'assistant', parts: [{ type: 'text', text: 'x'.repeat(MAX_CONTEXT_CHARS - 1_200) }] })
     harness.authClient.rpc.mockImplementation(async (name: string) => name === 'get_profile_memory' ? { data: memory, error: null } : { data: true, error: null })
     const response = await harness.post()
     await response.text()
