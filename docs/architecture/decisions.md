@@ -522,6 +522,7 @@ Pablo firma: añadir apartado **"orientación diagnóstica"** (formato *"Impresi
 Implicación:
 - `AssessmentSchema` (zod en `lib/shared/assessments/...`) añade `diagnostic_impression: string | null` con guardarrail: nunca incluido en el campo `patient_summary`.
 - UI clínica muestra el apartado en `assessment-view.tsx` con label explícito "(sólo visible al clínico)".
+- **Implementado el 2026-12-21** (`lib/server/assessments/generator.ts`), junto con `protocol_phase`, `protocol_coverage` y `techniques_applied`. Sin migración: viven en `summary_json`, que el paciente no puede leer.
 
 ### 10. Resumen al paciente: SÍ recordar tareas de la semana
 

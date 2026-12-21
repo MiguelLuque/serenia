@@ -6,6 +6,8 @@ import { Trash2, Plus } from 'lucide-react'
 
 import type { AssessmentSummary, ProposedTask } from '@/lib/server/assessments/generator'
 import type { SessionDetail } from '@/lib/server/clinician/session-detail'
+import { PROTOCOL_COVERAGE_LABEL } from '@/lib/shared/clinician/assessment-labels'
+import { bandLabel, questionnaireShortLabel } from '@/lib/shared/questionnaires/labels'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -60,6 +62,7 @@ type ListField =
   | 'cognitive_patterns'
   | 'areas_for_exploration'
   | 'recommended_actions_for_clinician'
+  | 'techniques_applied'
 
 /**
  * Trim string entries and drop empty ones. Used before submitting so a
@@ -192,6 +195,8 @@ export function AssessmentEditor({
       recommended_actions_for_clinician: cleanStringList(
         draft.recommended_actions_for_clinician,
       ),
+      diagnostic_impression: draft.diagnostic_impression?.trim() || null,
+      techniques_applied: cleanStringList(draft.techniques_applied),
       proposed_tasks: draft.proposed_tasks
         .map((t) => ({
           descripcion: t.descripcion.trim(),
@@ -394,7 +399,7 @@ export function AssessmentEditor({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Código</th>
+                    <th className="py-2 pr-3 font-medium">Cuestionario</th>
                     <th className="py-2 pr-3 font-medium">Puntuación</th>
                     <th className="py-2 font-medium">Banda</th>
                   </tr>
@@ -402,10 +407,10 @@ export function AssessmentEditor({
                 <tbody>
                   {draft.questionnaires.map((q, i) => (
                     <tr key={`${q.code}-${i}`} className="border-b last:border-b-0">
-                      <td className="py-2 pr-3 font-medium">{q.code}</td>
+                      <td className="py-2 pr-3 font-medium">{questionnaireShortLabel(q.code)}</td>
                       <td className="py-2 pr-3">{q.score}</td>
                       <td className="py-2">
-                        <Badge variant="secondary">{q.band}</Badge>
+                        <Badge variant="secondary">{bandLabel(q.code, q.band)}</Badge>
                       </td>
                     </tr>
                   ))}
@@ -445,6 +450,57 @@ export function AssessmentEditor({
             }
             rows={4}
           />
+        </CardContent>
+      </Card>
+
+      {/* Orientación diagnóstica — nunca llega al paciente */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Orientación diagnóstica</CardTitle>
+          <CardDescription>
+            Solo la ves tú. El paciente nunca recibe este apartado.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            aria-label="Orientación diagnóstica"
+            value={draft.diagnostic_impression ?? ''}
+            onChange={(e) => updateField('diagnostic_impression', e.target.value)}
+            rows={3}
+            placeholder="Impresiona…"
+          />
+        </CardContent>
+      </Card>
+
+      {/* Protocolo y técnicas — solo clínico */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Protocolo y técnicas</CardTitle>
+          <CardDescription>
+            Solo lo ves tú. Fase:{' '}
+            {draft.protocol_phase === null ? 'no consta' : `${draft.protocol_phase} de 8`}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="protocol-coverage">Cobertura de la fase</Label>
+            <select id="protocol-coverage" value={draft.protocol_coverage ?? ''} onChange={e => updateField('protocol_coverage', e.target.value === '' ? null : e.target.value as AssessmentSummary['protocol_coverage'])} className="rounded border p-2">
+              <option value="">Sin valorar</option>
+              {Object.entries(PROTOCOL_COVERAGE_LABEL).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="font-medium">Técnicas aplicadas</p>
+            <EditableList
+              field="techniques_applied"
+              items={draft.techniques_applied}
+              onChange={updateListItem}
+              onRemove={removeListItem}
+              onAdd={addListItem}
+            />
+          </div>
         </CardContent>
       </Card>
 

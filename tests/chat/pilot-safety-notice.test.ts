@@ -91,7 +91,7 @@ describe('pilot safety notice — structured high and acute requirements', () =>
 
     expect(notice).toContain('C-SSRS RIESGO ALTO')
     expect(notice).toContain('Ofrece la Línea 024 textualmente AHORA')
-    expect(notice).toContain('Solicita revisión clínica prioritaria')
+    expect(notice).toContain('señal prioritaria para la revisión profesional')
     expect(notice).toContain('NO propongas otros cuestionarios ni sigas la exploración normal')
   })
 

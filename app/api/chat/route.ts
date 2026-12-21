@@ -12,6 +12,7 @@ import { buildSessionTimeNotice } from '@/lib/server/chat/session-time-notice'
 import { classifyCrisisSignal, classifySafetyClarificationReply, type CrisisRiskType, type SafetyClarificationReply } from '@/lib/shared/chat/crisis-detector'
 import { getSessionSafetyState } from '@/lib/server/chat/safety-state'
 import { buildCrisisNotice } from '@/lib/shared/chat/crisis-notice'
+import { buildQuestionnaireResultNotice } from '@/lib/shared/chat/questionnaire-result-notice'
 import { createInstance, getActiveInstanceForSession } from '@/lib/server/questionnaires/service'
 import { listPatientCodes, type QuestionnaireCode } from '@/lib/shared/questionnaires/registry'
 import { buildPatientContext } from '@/lib/server/patient-context/builder'
@@ -183,7 +184,7 @@ export async function POST(req: Request) {
     const crisisNotice = buildCrisisNotice({ safetyState, crisis: { detected: false, matchedTerms: [] } })
     const questionnaireNotice = pilot
       ? renderPilotQuestionnaireFacts(await loadQuestionnaireFacts(supabase, sessionId, user.id))
-      : await buildQuestionnaireResultNotice(supabase, sessionId, session.opened_at, session.conversation_id)
+      : await loadQuestionnaireResultNotice(supabase, sessionId, session.opened_at, session.conversation_id)
     let patientContextBlock = '', riskOpeningNotice = '', intakeBlock = '', protocolPhaseBlock = ''
     if (process.env.FEATURE_CROSS_SESSION_CONTEXT === 'on') {
       try {
@@ -394,7 +395,7 @@ export async function POST(req: Request) {
 
 type SupabaseClient = Awaited<ReturnType<typeof createAuthenticatedClient>>
 
-async function buildQuestionnaireResultNotice(
+async function loadQuestionnaireResultNotice(
   supabase: SupabaseClient,
   sessionId: string,
   openedAt: string,
@@ -439,28 +440,11 @@ async function buildQuestionnaireResultNotice(
   const flags = Array.isArray(result.flags_json)
     ? (result.flags_json as Array<{ reason: string; itemOrder: number }>)
     : []
-  const acute = flags.some((f) => f.reason === 'acute_risk')
 
-  if (def.code === 'CSSRS' && acute) {
-    return `[RESULTADO DE CUESTIONARIO — C-SSRS — SEÑAL REGISTRADA]
-El resultado estructurado contiene una señal que requiere interpretación profesional. No diagnostiques, no afirmes una valoración automática de urgencia y no cierres la sesión por este resultado. Reconoce que se conserva para revisión profesional según el flujo de la aplicación. Ofrece recursos de apoyo con neutralidad si la persona los solicita o comunica peligro inmediato, y continúa respetando su decisión.
-
----
-
-`
-  }
-
-  const flagsLabel =
-    flags.length === 0
-      ? 'ninguno'
-      : flags.map((f) => `${f.reason} (item ${f.itemOrder})`).join(', ')
-
-  return `[RESULTADO DE CUESTIONARIO — ${def.code}]
-Puntuación: ${result.total_score} (${result.severity_band}).
-Flags: ${flagsLabel}.
-El paciente ha completado el cuestionario. Acknowledge con tacto, valida el esfuerzo, explícale qué significa la puntuación en términos no clínicos (sin citar cifras), y continúa la sesión. NO diagnostiques. Si mencionas la revisión, di que el resultado queda guardado para que un profesional pueda revisarlo más adelante, sin plazo garantizado; no prometas que lo revisará contigo ni cuándo.
-
----
-
-`
+  return buildQuestionnaireResultNotice({
+    code: def.code,
+    totalScore: Number(result.total_score),
+    severityBand: result.severity_band,
+    flags,
+  })
 }

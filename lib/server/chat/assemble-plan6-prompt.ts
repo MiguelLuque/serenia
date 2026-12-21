@@ -3,6 +3,7 @@ import type { PatientContext } from '@/lib/server/patient-context/builder'
 import {
   renderPatientContextBlockWithMeta,
   computeRiskOpeningNotice,
+  renderClinicianNotesBlock,
   renderIntakeBlock,
   renderProtocolPhaseSection,
 } from '@/lib/server/patient-context/render'
@@ -50,7 +51,7 @@ export function assemblePlan6ContextPieces(
   const protocolPhaseBlock = renderProtocolPhaseSection(ctx.protocolPhase, ctx.protocolCompleted)
 
   return {
-    patientContextBlock: block,
+    patientContextBlock: block + renderClinicianNotesBlock(ctx),
     riskOpeningNotice,
     intakeBlock,
     protocolPhaseBlock,

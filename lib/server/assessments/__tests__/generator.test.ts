@@ -24,6 +24,14 @@ const baseSummary = {
   patient_facing_summary: 'Gracias por compartir esto hoy.',
 }
 
+describe('AssessmentSchema clinician-only fields', () => {
+  it('keeps older rows readable without inventing phase, coverage or orientation', () => {
+    expect(AssessmentSchema.parse(baseSummary)).toMatchObject({
+      diagnostic_impression: null, protocol_phase: null, protocol_coverage: null, techniques_applied: [],
+    })
+  })
+})
+
 describe('AssessmentSchema.proposed_tasks', () => {
   it('defaults proposed_tasks to [] for legacy rows that omit the field', () => {
     const parsed = AssessmentSchema.parse(baseSummary)
@@ -174,6 +182,9 @@ describe('AssessmentGenerationSchema strict mode (LLM output)', () => {
     // schema accidentally inherits defaults from AssessmentSchema.
     const legacyShape = {
       ...baseSummary,
+      diagnostic_impression: null,
+      protocol_coverage: null,
+      techniques_applied: [],
       proposed_tasks: [],
       risk_assessment: {
         suicidality: 'none' as const,
@@ -189,6 +200,9 @@ describe('AssessmentGenerationSchema strict mode (LLM output)', () => {
   it('accepts a complete LLM output with all new fields', () => {
     const llmOutput = {
       ...baseSummary,
+      diagnostic_impression: null,
+      protocol_coverage: null,
+      techniques_applied: [],
       proposed_tasks: [],
       risk_assessment: {
         suicidality: 'passive' as const,
@@ -206,6 +220,9 @@ describe('AssessmentGenerationSchema strict mode (LLM output)', () => {
   it('requires substance_use_acute to be present (null is allowed, missing is not)', () => {
     const missingField = {
       ...baseSummary,
+      diagnostic_impression: null,
+      protocol_coverage: null,
+      techniques_applied: [],
       proposed_tasks: [],
       risk_assessment: {
         suicidality: 'none' as const,

@@ -42,7 +42,7 @@ describe('loadPromptFromMarkdown', () => {
     const expected = raw.replace(/^---\n[\s\S]*?\n---\n/, '').trim()
     expect(createHash('sha256').update(loadPromptFromMarkdown(path)).digest('hex'))
       .toBe(createHash('sha256').update(expected).digest('hex'))
-    expect(getPromptArtifact(path)).toMatchObject({ version: '1.2.0', path, sourceSha256: createHash('sha256').update(raw).digest('hex'), bodySha256: createHash('sha256').update(expected).digest('hex') })
+    expect(getPromptArtifact(path)).toMatchObject({ version: '1.3.0', path, sourceSha256: createHash('sha256').update(raw).digest('hex'), bodySha256: createHash('sha256').update(expected).digest('hex') })
     expect(Object.isFrozen(getPromptArtifact(path))).toBe(true)
   })
 })
@@ -73,5 +73,29 @@ describe('prompt and tool alignment', () => {
     const body = loadPromptFromMarkdown(path)
     const mentioned = new Set([...body.matchAll(/`([a-z]+(?:_[a-z]+)+)\(?/g)].map(match => match[1]).filter(name => /^(?:propose|confirm|close)_/.test(name)))
     expect([...mentioned].sort()).toEqual(['confirm_close_session', 'propose_close_session', 'propose_questionnaire'])
+  })
+})
+
+describe("Pablo's signed instructions (ADR-024) reach the prompts in use", () => {
+  it.each([
+    'docs/agents/prompts/session-therapist.md',
+    'docs/agents/prompts/session-therapist.pilot.md',
+  ])('%s carries the frame, the limits and the rejection wording', path => {
+    const body = loadPromptFromMarkdown(path)
+    for (const text of ['sentido de agencia', 'Lo que queda fuera de tu competencia', 'síntomas psicóticos', 'volveremos aquí con el tiempo', 'el psicólogo que supervisa', '**016**', 'femenino por defecto', 'te entiendo perfectamente']) expect(body).toContain(text)
+    // Wording Pablo rejected, and files the model cannot open.
+    expect(body).not.toContain('está bien que ahora no veas opciones')
+    expect(body).not.toMatch(/protocols\/[a-z-]+\.md/)
+    // No promised contact or alert.
+    expect(body).not.toMatch(/te contactará|revise hoy mismo/)
+  })
+
+  it.each([
+    'docs/agents/prompts/clinical-report.md',
+    'docs/agents/prompts/clinical-report.pilot.md',
+  ])('%s keeps the diagnostic orientation away from the patient and recalls the agreed task', path => {
+    const body = loadPromptFromMarkdown(path)
+    for (const text of ['`diagnostic_impression`', '`protocol_coverage`', '`techniques_applied`', 'no los ve nunca el paciente', 'fuera de la competencia de Serenia']) expect(body).toContain(text)
+    expect(body).toMatch(/Rec(?:uerda|ordar) la tarea/)
   })
 })

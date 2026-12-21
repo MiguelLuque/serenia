@@ -6,8 +6,7 @@ Este directorio es la **ficha de empleado** del asistente de IA que atiende a lo
 
 ## Estructura
 
-- [`roles/`](roles/) — Qué hace cada agente, alcance, herramientas, restricciones.
-- [`protocols/`](protocols/) — Procedimientos clínicos (crisis, flujo de sesión, etc.).
+- [`protocols/`](protocols/) — Procedimientos clínicos (crisis).
 - [`prompts/`](prompts/) — System prompts en español. **El frontmatter YAML (entre `---`) es metadata y NO se envía al modelo.** Todo lo que hay debajo del frontmatter se envía literalmente al modelo como system prompt en cada llamada. Se cargan en runtime desde estos `.md`.
 - [`changelog.md`](changelog.md) — Historial de cambios con motivo clínico.
 
@@ -20,9 +19,9 @@ Este directorio es la **ficha de empleado** del asistente de IA que atiende a lo
 
 ## Agentes activos
 
-- **Session Therapist** ([rol](roles/session-therapist.md) · [prompt](prompts/session-therapist.md)): atiende la sesión de chat con el paciente, duración máx. 60 min.
+- **Session Therapist** ([prompt](prompts/session-therapist.md)): atiende la sesión de chat con el paciente, duración máx. 60 min.
 
 ## Protocolos
 
 - **[Crisis](protocols/crisis.md)** — ideación suicida, autolesión, violencia. Recursos ES: Línea 024, 112.
-- **[Flujo de sesión](protocols/session-flow.md)** — apertura, exploración, cierre.
+- **Flujo de sesión** — en el propio [prompt](prompts/session-therapist.md) y en [`chat-flow.md`](chat-flow.md). El contenido de las ocho fases está en `lib/shared/protocol/render-phase.ts`.

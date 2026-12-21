@@ -185,7 +185,7 @@ describe('getSessionSafetyState — C-SSRS variants', () => {
     }
   })
 
-  it('C-SSRS scored banda inesperada → conservador cssrs_negative', async () => {
+  it('C-SSRS scored banda inesperada → never_assessed, nunca un negativo', async () => {
     const supabase = makeSupabase({
       questionnaire_instances: { data: cssrsScoredInstance(), error: null },
       questionnaire_definitions: { data: { code: 'CSSRS' }, error: null },
@@ -196,7 +196,7 @@ describe('getSessionSafetyState — C-SSRS variants', () => {
     })
 
     const state = await getSessionSafetyState(supabase, SESSION_ID, NOW_ISO)
-    expect(state.kind).toBe('cssrs_negative')
+    expect(state.kind).toBe('never_assessed')
   })
 
   it('C-SSRS proposed pero no scored → cssrs_pending', async () => {
@@ -306,49 +306,15 @@ describe('getSessionSafetyState — fallback heurístico textual', () => {
     expect(state.kind).toBe('never_assessed')
   })
 
-  it('PHQ-9 scored existe pero SIN check textual → fallback never_assessed (no contamos PHQ-9)', async () => {
-    // Decisión deliberada: no hay rama `phq9_item9_clean`. Un PHQ-9 scored
-    // cae al fallback textual; si tampoco hay check textual, queda como
-    // `never_assessed`.
-    const supabase = makeSupabase({
-      questionnaire_instances: {
-        data: {
-          id: 'phq9-instance',
-          questionnaire_id: PHQ9_DEF_ID,
-          status: 'scored',
-          created_at: NOW_ISO,
-          scored_at: NOW_ISO,
-        },
-        error: null,
-      },
-      questionnaire_definitions: { data: { code: 'PHQ9' }, error: null },
-      messages: { data: [], error: null },
-    })
+  it.each(['scored', 'proposed'])('PHQ-9 %s sin check textual → never_assessed (no cuenta como cribado de seguridad)', async status => {
+    const supabase = makeFilteringSupabase({ instances: [
+      { id: 'phq9-instance', questionnaire_id: PHQ9_DEF_ID, session_id: SESSION_ID, status, created_at: NOW_ISO, scored_at: status === 'scored' ? NOW_ISO : null },
+    ] })
 
-    const state = await getSessionSafetyState(supabase, SESSION_ID, NOW_ISO)
-    expect(state.kind).toBe('never_assessed')
-  })
-
-  it('cuestionario no-CSSRS proposed (PHQ-9) → fallback textual (no cuenta como pending de seguridad)', async () => {
-    const supabase = makeSupabase({
-      questionnaire_instances: {
-        data: {
-          id: 'phq9-instance',
-          questionnaire_id: PHQ9_DEF_ID,
-          status: 'proposed',
-          created_at: NOW_ISO,
-          scored_at: null,
-        },
-        error: null,
-      },
-      questionnaire_definitions: { data: { code: 'PHQ9' }, error: null },
-      messages: { data: [], error: null },
-    })
-
-    const state = await getSessionSafetyState(supabase, SESSION_ID, NOW_ISO)
-    expect(state.kind).toBe('never_assessed')
+    expect((await getSessionSafetyState(supabase, SESSION_ID, NOW_ISO)).kind).toBe('never_assessed')
   })
 })
+
 
 describe('getSessionSafetyState — failsafe', () => {
   it('error en questionnaire_instances → never_assessed + console.error', async () => {
@@ -434,13 +400,13 @@ function makeFilteringSupabase(options: {
 describe('getSessionSafetyState — strict pilot read', () => {
   const cssrsRow = () => ({ ...cssrsScoredInstance(), session_id: SESSION_ID })
 
-  it('finds the current-session CSSRS even when a different questionnaire is more recent, while baseline stays compatible', async () => {
+  it('finds the current-session CSSRS even when a different questionnaire is more recent, in both cohorts', async () => {
     const supabase = makeFilteringSupabase({ instances: [
       cssrsRow(),
       { id: 'phq9-newer', questionnaire_id: PHQ9_DEF_ID, session_id: SESSION_ID, status: 'scored', created_at: '2026-04-28T12:05:00Z', scored_at: '2026-04-28T12:05:00Z' },
     ] })
 
-    expect((await getSessionSafetyState(supabase, SESSION_ID, NOW_ISO)).kind).toBe('never_assessed')
+    expect(await getSessionSafetyState(supabase, SESSION_ID, NOW_ISO)).toEqual({ kind: 'cssrs_high_risk', scoredAt: NOW_ISO })
     expect(await getSessionSafetyState(supabase, SESSION_ID, NOW_ISO, { strict: true })).toEqual({ kind: 'cssrs_high_risk', scoredAt: NOW_ISO })
   })
 
@@ -487,11 +453,11 @@ describe('getSessionSafetyState — strict pilot read', () => {
     expect(consoleErrorSpy).not.toHaveBeenCalled()
   })
 
-  it('does not convert an unknown band into a negative result in strict mode', async () => {
+  it('does not convert an unknown band into a negative result', async () => {
     const supabase = makeFilteringSupabase({ instances: [cssrsRow()], band: 'unrecognized-private-band' })
 
     await expect(getSessionSafetyState(supabase, SESSION_ID, NOW_ISO, { strict: true })).rejects.toThrow(/^safety_state_unavailable$/)
-    expect((await getSessionSafetyState(supabase, SESSION_ID, NOW_ISO, { strict: false })).kind).toBe('cssrs_negative')
+    expect((await getSessionSafetyState(supabase, SESSION_ID, NOW_ISO, { strict: false })).kind).toBe('never_assessed')
   })
 
   it('rejects a scored instance without its result rather than reporting an unassessed patient', async () => {

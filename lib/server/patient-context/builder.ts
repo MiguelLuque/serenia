@@ -35,6 +35,8 @@ export type PatientContext = {
       AssessmentSummary,
       'chief_complaint' | 'presenting_issues' | 'areas_for_exploration' | 'risk_assessment' | 'questionnaires'
     >
+    /** Notes the clinician left for the next sessions when reviewing (ADR-014). */
+    clinicalNotes?: string | null
     ageInDays: number
   } | null
   tierBDraft: {
@@ -151,7 +153,7 @@ export async function buildPatientContext(
     // Q1: latest validated closure by session observation, not signature date
     supabase
       .from('assessments')
-      .select('id, session_id, reviewed_at, summary_json, observed_session:clinical_sessions!assessments_session_id_fkey!inner(id, user_id, status, closed_at)')
+      .select('id, session_id, reviewed_at, summary_json, clinical_notes, observed_session:clinical_sessions!assessments_session_id_fkey!inner(id, user_id, status, closed_at)')
       .eq('assessment_type', 'closure')
       .eq('observed_session.user_id', userId)
       .eq('observed_session.status', 'closed')
@@ -309,6 +311,7 @@ export async function buildPatientContext(
           risk_assessment: parsed.data.risk_assessment,
           questionnaires: parsed.data.questionnaires,
         },
+        clinicalNotes: vRow.clinical_notes?.trim() || null,
         ageInDays,
       }
     }

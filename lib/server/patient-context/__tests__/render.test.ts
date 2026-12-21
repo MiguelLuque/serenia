@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  renderClinicianNotesBlock,
   renderPatientContextBlock,
   renderPatientContextBlockWithMeta,
   computeRiskOpeningNotice,
@@ -203,7 +204,7 @@ describe('renderPatientContextBlock — Tier A', () => {
     const block = renderPatientContextBlock(makeTierACtx())
     expect(block).toContain('Instrucciones para esta sesión:')
     expect(block).toContain('PRIMER mensaje está prohibido')
-    expect(block).toContain('partir del tercer turno')
+    expect(block).toContain('revisa UNA tarea pendiente')
   })
 
   it('skips areas_for_exploration section when empty', () => {
@@ -579,7 +580,7 @@ describe('renderPatientContextBlock — questionnaire delta', () => {
     const block = renderPatientContextBlock(ctx)
     expect(block).toContain('PHQ-9')
     // "antes" should NOT appear in the questionnaire line
-    expect(block).not.toContain('antes')
+    expect(block).not.toContain('— antes')
   })
 })
 
@@ -1135,5 +1136,33 @@ describe('observation provenance under the context budget', () => {
     expect(block).toContain('none no distingue negación de falta de evaluación')
     expect(block).toContain('Heteroagresión: plan')
     expect(block).toContain('Sustancias: suspected')
+  })
+})
+
+describe('returning patients — identity, rhythm and clinician notes', () => {
+  const intake: PatientIntake = { informalName: 'Nico', pronouns: 'el', birthDate: null, reasonForConsulting: null }
+
+  it.each([['tierA', makeTierACtx], ['tierB', makeTierBCtx]] as const)('keeps the informal name and pronouns in %s', (_tier, make) => {
+    const block = renderPatientContextBlock(make({ intake }))
+    expect(block).toContain('Paciente: Nico')
+    expect(block).toContain('Pronombres: él.')
+  })
+
+  it('asks about a missed week only past ten days and never in maintenance', () => {
+    const previous = (days: number) => ({ closedAt: daysAgo(days), closureReason: null, daysAgo: days })
+    expect(renderPatientContextBlock(makeTierACtx({ previousSession: previous(10) }))).not.toContain('retomad la sesión')
+    expect(renderPatientContextBlock(makeTierACtx({ previousSession: previous(11) }))).toContain('retomad la sesión que tocaba')
+    expect(renderPatientContextBlock(makeTierACtx({ previousSession: previous(40), protocolCompleted: true }))).not.toContain('retomad la sesión')
+  })
+
+  it('passes recent reviewed notes with a confidentiality rule, and nothing from older or unreviewed reports', () => {
+    const withNotes = (ctx: PatientContext): PatientContext => ({ ...ctx, validated: ctx.validated && { ...ctx.validated, clinicalNotes: `Trabajar el sueño. ${'x'.repeat(2000)}` } })
+    const block = renderClinicianNotesBlock(withNotes(makeTierACtx()))
+    expect(block).toContain('Trabajar el sueño.')
+    expect(block).toContain('no reveles diagnósticos')
+    expect(block.length).toBeLessThan(1700)
+    expect(renderClinicianNotesBlock(makeTierACtx())).toBe('')
+    expect(renderClinicianNotesBlock(withNotes(makeHistoricCtx()))).toBe('')
+    expect(renderClinicianNotesBlock(makeTierBCtx())).toBe('')
   })
 })

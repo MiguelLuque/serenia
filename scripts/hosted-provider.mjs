@@ -36,7 +36,7 @@ globalThis.fetch = async (input, init) => {
 }
 const syntheticSummary = {
   chief_complaint: 'Consulta ficticia de aceptación técnica', presenting_issues: ['Estrés ficticio'], mood_affect: 'Sintético', cognitive_patterns: [], questionnaires: [],
-  areas_for_exploration: ['Revisión humana del caso ficticio'], preliminary_impression: 'ORIENTACION_PRIVADA_SINTETICA',
+  areas_for_exploration: ['Revisión humana del caso ficticio'], preliminary_impression: 'ORIENTACION_PRIVADA_SINTETICA', diagnostic_impression: null, protocol_coverage: null, techniques_applied: [],
   recommended_actions_for_clinician: ['Revisar el informe sintético'], patient_facing_summary: 'Resumen ficticio pendiente de revisión clínica.',
   risk_assessment: { suicidality: 'none', self_harm: 'none', heteroaggression: 'none', substance_use_acute: null, notes: 'NOTA_PRIVADA_SINTETICA' },
   proposed_tasks: [{ descripcion: 'Registrar una actividad agradable ficticia', nota: null }],
