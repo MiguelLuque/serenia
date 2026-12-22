@@ -307,14 +307,14 @@ isOneToOne: false
                   ]
                 },"patient_mood_checkins": {
                   Row: {
-                    "checkin_date": string,"created_at": string,"factors": string[],"id": string,"mood": number,"updated_at": string,"user_id": string
+                    "checkin_date": string,"created_at": string,"factors": (string)[],"id": string,"mood": number,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "checkin_date": string,"created_at"?: string,"factors"?: string[],"id"?: string,"mood": number,"updated_at"?: string,"user_id": string
+                    "checkin_date": string,"created_at"?: string,"factors"?: (string)[],"id"?: string,"mood": number,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "checkin_date"?: string,"created_at"?: string,"factors"?: string[],"id"?: string,"mood"?: number,"updated_at"?: string,"user_id"?: string
+                    "checkin_date"?: string,"created_at"?: string,"factors"?: (string)[],"id"?: string,"mood"?: number,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
