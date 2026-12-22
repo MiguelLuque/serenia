@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { InboxRow } from '@/lib/server/clinician/inbox'
 import { aggregatePatients } from '@/lib/server/clinician/patients'
 import { optionalRead } from '@/lib/server/clinician/optional-read'
+import { draftIsUrgent } from '@/lib/server/clinician/urgent-drafts'
 import { isReviewOverdue } from '@/lib/shared/clinician/review-deadline'
 import { PROTOCOL_PHASE_TITLES, protocolProgress } from '@/lib/shared/clinician/protocol-progress'
 import { renderProtocolPhaseBlock, type ProtocolPhase } from '@/lib/shared/protocol/render-phase'
@@ -26,12 +27,20 @@ describe('plazo de revisión', () => {
     expect(isReviewOverdue(row({ riskState: 'acute', closedAt: '2026-12-21T22:30:00Z' }), now)).toBe(true)
     expect(isReviewOverdue(row({ hasCrisis: true, closedAt: '2026-12-21T10:00:00Z' }), now)).toBe(true)
   })
-  it('nunca reclama lo ya revisado, y sí lo que falló al generarse', () => {
+  it('trata como urgentes las señales altas y los borradores que ya lo dicen', () => {
+    const closedAt = '2026-12-21T10:00:00Z'
+    expect(isReviewOverdue(row({ closedAt }), now)).toBe(false)
+    expect(isReviewOverdue(row({ closedAt, riskState: 'watch', topRisk: 'high' }), now)).toBe(true)
+    expect(isReviewOverdue(row({ closedAt, urgentDraft: true }), now)).toBe(true)
+    expect(draftIsUrgent({ suicidality: 'none' }, ['[URGENTE] Posible cuadro psicótico'])).toBe(true)
+    expect(draftIsUrgent({ heteroaggression: 'plan' }, [])).toBe(true)
+    expect(draftIsUrgent({ suicidality: 'passive', self_harm: 'historic' }, ['[CONSULTA] Valorar'])).toBe(false)
+    expect(draftIsUrgent(null, null)).toBe(false)
+  })
+  it('nunca reclama lo ya revisado ni lo que no tiene informe que revisar', () => {
     const old = '2026-12-01T10:00:00Z'
-    for (const assessmentStatus of ['reviewed_confirmed', 'reviewed_modified', 'rejected'] as const)
+    for (const assessmentStatus of ['reviewed_confirmed', 'reviewed_modified', 'rejected', null, 'requires_manual_review'] as const)
       expect(isReviewOverdue(row({ closedAt: old, assessmentStatus }), now)).toBe(false)
-    for (const assessmentStatus of [null, 'requires_manual_review'] as const)
-      expect(isReviewOverdue(row({ closedAt: old, assessmentStatus }), now)).toBe(true)
   })
 })
 
@@ -79,6 +88,7 @@ it('agrupa las sesiones por paciente con el riesgo de la más reciente', () => {
 })
 
 it('una tabla que aún no existe no rompe la ficha y se distingue de no tener datos', async () => {
-  expect(await optionalRead('x', Promise.resolve({ data: null, error: { code: 'PGRST205' } }))).toBeNull()
-  expect(await optionalRead('x', Promise.resolve({ data: [], error: null }))).toEqual([])
+  expect(await optionalRead('x', Promise.resolve({ data: null, error: { code: 'PGRST205' } }))).toEqual({ state: 'missing', rows: [] })
+  expect(await optionalRead('x', Promise.resolve({ data: [], error: null }))).toEqual({ state: 'ok', rows: [] })
+  expect(await optionalRead('x', Promise.reject(new Error('red')))).toEqual({ state: 'failed', rows: [] })
 })

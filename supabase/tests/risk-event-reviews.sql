@@ -39,6 +39,11 @@ select pg_temp.must_deny_review($q$select review_risk_event('a3000000-0000-0000-
 select pg_temp.must_deny_review($q$select review_risk_event('a3000000-0000-0000-0000-000000000002','acknowledged','sesión abierta')$q$);
 select pg_temp.must_deny_review($q$update risk_events set status='closed' where id='a3000000-0000-0000-0000-000000000001'$q$);
 select pg_temp.must_deny_review($q$insert into risk_event_reviews(risk_event_id,action,note) values('a3000000-0000-0000-0000-000000000001','acknowledged','directa')$q$);
+-- Signal of a closed session, but the patient is talking in another one.
+select pg_temp.must_deny_review($q$select review_risk_event('a3000000-0000-0000-0000-000000000001','acknowledged','otra sesión abierta')$q$);
+reset role;
+update clinical_sessions set status='closed',closed_at=now()-interval '2 days',closure_reason='user_request' where id='a2000000-0000-0000-0000-000000000002';
+set local role authenticated;
 select review_risk_event('a3000000-0000-0000-0000-000000000001','acknowledged','  Valorado por teléfono  ');
 select pg_temp.must_deny_review($q$select review_risk_event('a3000000-0000-0000-0000-000000000001','acknowledged','otra vez')$q$);
 do $$ begin

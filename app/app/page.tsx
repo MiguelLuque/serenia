@@ -6,7 +6,8 @@ import { createAuthenticatedClient } from '@/lib/server/supabase/server'
 import { getOrResolveActiveSession } from '@/lib/server/sessions/service'
 import { getOpenSessionRiskSignals, type OpenSessionRiskSignal } from '@/lib/server/clinician/open-risk'
 import { OpenRiskSignals } from '@/components/clinician/open-risk-signals'
-import { getClinicianInboxPage } from '@/lib/server/clinician/inbox'
+import { getClinicianInboxPage, type InboxRow } from '@/lib/server/clinician/inbox'
+import { markUrgentDrafts } from '@/lib/server/clinician/urgent-drafts'
 import {
   getPatientOpenTasks,
   type PatientOpenTask,
@@ -117,17 +118,23 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
     const query = await searchParams
     const page = Math.max(1, Math.min(100_000, Number.parseInt(query?.page ?? '1', 10) || 1))
     const pendingOnly = query?.view !== 'all'
-    const { rows, hasMore } = await getClinicianInboxPage(supabase, { page, pendingOnly })
+    const { rows: inboxRows, hasMore } = await getClinicianInboxPage(supabase, { page, pendingOnly })
     // The inbox must stay usable if this supplementary read fails.
     let openRiskSignals: OpenSessionRiskSignal[] = []
     let openRiskUnavailable = false
     try { openRiskSignals = await getOpenSessionRiskSignals(supabase) }
     catch { openRiskUnavailable = true; console.error('[inbox] open-session risk signals unavailable') }
+    let rows = inboxRows
+    let draftsChecked = true
+    try { rows = await markUrgentDrafts(supabase, inboxRows) }
+    catch { draftsChecked = false; console.error('[inbox] draft urgency unavailable') }
     // Page 1 of the pending view already holds the top 100; read it otherwise.
-    let pending: Awaited<ReturnType<typeof getClinicianInboxPage>> | null = pendingOnly && page === 1 ? { rows, hasMore } : null
+    let pending: { rows: InboxRow[]; hasMore: boolean } | null = pendingOnly && page === 1 ? { rows, hasMore } : null
     if (!pending) {
-      try { pending = await getClinicianInboxPage(supabase, { page: 1, pendingOnly: true }) }
-      catch { console.error('[inbox] overdue reviews unavailable') }
+      try {
+        const first = await getClinicianInboxPage(supabase, { page: 1, pendingOnly: true })
+        pending = { rows: await markUrgentDrafts(supabase, first.rows), hasMore: first.hasMore }
+      } catch { console.error('[inbox] overdue reviews unavailable') }
     }
     const tabClass = (active: boolean) =>
       `inline-flex min-h-11 sm:min-h-9 items-center rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
@@ -144,7 +151,7 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
         />
         <OpenRiskSignals signals={openRiskSignals} />
         {openRiskUnavailable && <p role="alert" className="text-sm text-red-800">No se pudieron comprobar las señales de riesgo de sesiones abiertas. Recarga para reintentar.</p>}
-        {pending && <OverdueReviews rows={pending.rows} hasMore={pending.hasMore} />}
+        {pending ? <OverdueReviews rows={pending.rows} hasMore={pending.hasMore} draftsChecked={draftsChecked} /> : <p role="alert" className="text-sm text-red-800">No se pudo comprobar si hay informes fuera de plazo. Recarga para reintentar.</p>}
         <nav aria-label="Filtros de bandeja" className="inline-flex gap-1 rounded-full bg-muted p-1">
           <Link href="/app" aria-current={pendingOnly ? 'page' : undefined} className={tabClass(pendingOnly)}>Pendientes</Link>
           <Link href="/app?view=all" aria-current={!pendingOnly ? 'page' : undefined} className={tabClass(!pendingOnly)}>Todas</Link>

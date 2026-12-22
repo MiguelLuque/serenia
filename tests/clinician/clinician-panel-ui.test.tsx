@@ -37,18 +37,21 @@ it('recuerda los informes fuera de plazo y calla cuando no hay', () => {
   expect(screen.getByText(/1 es urgente/)).toBeTruthy()
   view.rerender(<OverdueReviews rows={[{ ...row, assessmentStatus: 'reviewed_confirmed' }]} hasMore={false} now={now} />)
   expect(view.container.innerHTML).toBe('')
+  view.rerender(<OverdueReviews rows={[{ ...row, assessmentStatus: 'requires_manual_review' }]} hasMore={false} now={now} />)
+  expect(screen.queryByRole('heading')).toBeNull()
+  expect(screen.getByText(/1 sesión no tiene informe/).textContent).toContain('1 tiene riesgo asociado')
 })
 
 const ids = { eventId: '11111111-1111-4111-8111-111111111111', userId: '22222222-2222-4222-8222-222222222222' }
 
-it('no deja revisar una señal con la sesión abierta', () => {
-  render(<RiskReviewControl {...ids} acknowledged={false} sessionClosed={false} />)
+it('no deja revisar una señal mientras el paciente tiene una sesión abierta', () => {
+  render(<RiskReviewControl {...ids} acknowledged={false} patientInSession />)
   expect(screen.queryByRole('button')).toBeNull()
 })
 
 it('exige una nota y muestra el error sin perder lo escrito', async () => {
   state.rpc.mockResolvedValueOnce({ error: { code: '23514', message: 'Risk event already changed; reload' } }).mockResolvedValueOnce({ error: null })
-  render(<RiskReviewControl {...ids} acknowledged={false} sessionClosed />)
+  render(<RiskReviewControl {...ids} acknowledged={false} patientInSession={false} />)
   fireEvent.click(screen.getByRole('button', { name: 'Marcar como revisada' }))
   const save = () => screen.getByRole('button', { name: 'Guardar revisión' }) as HTMLButtonElement
   expect(save().disabled).toBe(true)

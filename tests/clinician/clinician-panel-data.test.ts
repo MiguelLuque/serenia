@@ -27,6 +27,15 @@ it('no convierte en «No» las preguntas del C-SSRS que nunca se mostraron', asy
   expect(result!.items.filter(i => i.flagged).map(i => i.order)).toEqual([6])
 })
 
+it('no oculta un «sí» que contradice las reglas de salto', async () => {
+  const [result] = await getSessionQuestionnaireAnswers(client({ questionnaire_instances: [{
+    id: 'i', scored_at: null, questionnaire_definitions: { code: 'CSSRS' },
+    questionnaire_results: { total_score: 1, severity_band: 'acute_risk', flags_json: [] },
+    questionnaire_answers: [answer(2, 0), answer(5, 1)],
+  }] }), 's')
+  expect(result!.items.map(i => i.answer)).toEqual(['No', 'Sí'])
+})
+
 it('muestra la opción exacta aunque dos compartan valor, y ambas si solo consta el número', async () => {
   const options = [{ value: 0, label: 'Igual' }, { value: 1, label: 'Duermo más' }, { value: 1, label: 'Duermo menos' }]
   const [result] = await getSessionQuestionnaireAnswers(client({ questionnaire_instances: [{
@@ -56,5 +65,5 @@ it('el informe de evolución solo incluye sesiones revisadas y cuenta las que fa
   }), 'u')
   expect(report.sessions.map(s => [s.number, s.summary.chief_complaint])).toEqual([[1, 'Revisado']])
   expect(report.excludedCount).toBe(2)
-  expect(report.detail).toMatchObject({ riskReviewAvailable: false, mood: null, protocol: { completed: 3 } })
+  expect(report.detail).toMatchObject({ riskReviewState: 'missing', mood: { state: 'missing' }, protocol: { completed: 3 } })
 })

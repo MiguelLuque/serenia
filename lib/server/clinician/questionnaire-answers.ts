@@ -37,7 +37,8 @@ function skippedOrders(code: string, values: Map<number, number | null>): Set<nu
   if (code !== 'CSSRS') return skipped
   if (values.get(2) === 0) [3, 4, 5].forEach(order => skipped.add(order))
   if (values.get(6) === 0) skipped.add(7)
-  return skipped
+  // A stored «sí» contradicts the skip rule: show it rather than hide it.
+  return new Set([...skipped].filter(order => values.get(order) === 0))
 }
 
 /** Scored questionnaires of one session with every question and answer. */

@@ -106,6 +106,7 @@ export default async function PatientDetailPage({
           <CardTitle className="text-base">Eventos de riesgo</CardTitle>
         </CardHeader>
         <CardContent>
+          {detail.riskReviewState === 'failed' && <p role="alert" className="mb-3 text-sm text-red-800">No se pudieron cargar las notas de revisión. Recarga para reintentar.</p>}
           {riskEvents.length > 0 && (
             <p className="mb-3 text-sm text-muted-foreground">Los tipos y niveles registrados requieren valoración clínica y no confirman por sí solos un diagnóstico.</p>
           )}
@@ -169,13 +170,13 @@ export default async function PatientDetailPage({
                         ))}
                       </div>
                     )}
-                    {detail.riskReviewAvailable && (
+                    {detail.riskReviewState === 'ok' && (
                       <RiskReviewControl
                         key={String(event.acknowledged)}
                         eventId={event.id}
                         userId={userId}
                         acknowledged={event.acknowledged}
-                        sessionClosed={event.sessionClosed}
+                        patientInSession={detail.hasOpenSession}
                       />
                     )}
                   </li>
@@ -192,6 +193,7 @@ export default async function PatientDetailPage({
           <CardTitle className="text-base">Acuerdos abiertos</CardTitle>
         </CardHeader>
         <CardContent>
+          {detail.taskReportsFailed && <p role="alert" className="mb-3 text-sm text-red-800">No se pudo cargar lo que dice el paciente de sus acuerdos.</p>}
           {openTasks.length === 0 ? (
             <p className="text-sm text-muted-foreground">Sin acuerdos abiertos.</p>
           ) : (

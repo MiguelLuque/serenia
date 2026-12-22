@@ -11,7 +11,7 @@ const Input = z.object({
   note: z.string().trim().min(3).max(1000),
 })
 
-/** The RPC checks the clinician role, the closed session and the transition. */
+/** The RPC checks the clinician role, that no session is open and the transition. */
 export async function reviewRiskEventAction(
   input: z.input<typeof Input>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -25,7 +25,7 @@ export async function reviewRiskEventAction(
   if (error) {
     console.error('[reviewRiskEventAction] failed', { code: error.code })
     if (error.message.includes('already changed')) return { ok: false, error: 'La señal ya había cambiado. Recarga la página.' }
-    if (error.message.includes('still open')) return { ok: false, error: 'La sesión sigue abierta. Espera a que se cierre.' }
+    if (error.message.includes('still open')) return { ok: false, error: 'El paciente tiene una sesión abierta. Espera a que se cierre.' }
     return { ok: false, error: 'No se pudo guardar la revisión. Vuelve a intentarlo.' }
   }
   revalidatePath('/app')

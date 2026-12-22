@@ -5,8 +5,8 @@ import type { Database } from '@/lib/shared/supabase/types'
 import type { AssessmentStatus } from '@/lib/shared/clinician/assessment-labels'
 import { LONGITUDINAL_CODES } from '@/lib/shared/questionnaires/registry'
 import { protocolProgress, type ProtocolProgress } from '@/lib/shared/clinician/protocol-progress'
-import { optionalRead } from './optional-read'
-import { getPatientReported, type MoodCheckin, type TaskReport } from './patient-reported'
+import { optionalRead, type OptionalRead } from './optional-read'
+import { getPatientReported, type MoodHistory, type TaskReport } from './patient-reported'
 
 type RiskSeverity = Database['public']['Enums']['risk_severity']
 type RiskType = Database['public']['Enums']['risk_type']
@@ -33,8 +33,6 @@ export type PatientRiskEvent = {
   createdAt: string
   provenance: 'automatic_lexical' | 'questionnaire' | 'manual_review' | 'unknown'
   acknowledged: boolean
-  /** False while its session is still open: the signal must stay live. */
-  sessionClosed: boolean
   /** Private clinician decisions, newest first. */
   reviews: RiskReview[]
 }
@@ -66,10 +64,12 @@ export type PatientDetail = {
   sessions: PatientSession[]
   openTasks: OpenTask[]
   protocol: ProtocolProgress
-  /** Null when the check-ins cannot be read, which is not the same as none. */
-  mood: MoodCheckin[] | null
-  /** False until the review migration is applied; hides the review control. */
-  riskReviewAvailable: boolean
+  mood: MoodHistory
+  taskReportsFailed: boolean
+  /** `missing` until the review migration is applied; hides the control. */
+  riskReviewState: OptionalRead<unknown>['state']
+  /** Signals are not lowered while the patient is talking to Serenia. */
+  hasOpenSession: boolean
 }
 
 /**
@@ -165,9 +165,9 @@ export async function getPatientDetail(
   })
 
   const sessionRows = sessionsRes.data ?? []
-  const openSessionIds = new Set(sessionRows.filter(s => s.status !== 'closed').map(s => s.id))
+  const hasOpenSession = sessionRows.some(s => s.status !== 'closed')
   const reviewsByEvent = new Map<string, RiskReview[]>()
-  for (const review of reviewRows ?? []) {
+  for (const review of reviewRows.rows) {
     if (review.action !== 'acknowledged' && review.action !== 'reopened') continue
     const list = reviewsByEvent.get(review.risk_event_id) ?? []
     list.push({ action: review.action, note: review.note, createdAt: review.created_at })
@@ -188,7 +188,6 @@ export async function getPatientDetail(
           ? 'manual_review'
           : 'unknown',
     acknowledged: r.status === 'acknowledged',
-    sessionClosed: !r.session_id || !openSessionIds.has(r.session_id),
     reviews: reviewsByEvent.get(r.id) ?? [],
   }))
 
@@ -256,9 +255,11 @@ export async function getPatientDetail(
     protocol: protocolProgress({
       closedCount: closedDates.length,
       lastClosedAt: closedDates.at(-1) ?? null,
-      hasOpenSession: openSessionIds.size > 0,
+      hasOpenSession,
     }),
     mood: reported.mood,
-    riskReviewAvailable: reviewRows !== null,
+    taskReportsFailed: reported.taskReportsFailed,
+    riskReviewState: reviewRows.state,
+    hasOpenSession,
   }
 }

@@ -7,11 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
-export function RiskReviewControl({ eventId, userId, acknowledged, sessionClosed }: {
+export function RiskReviewControl({ eventId, userId, acknowledged, patientInSession }: {
   eventId: string
   userId: string
   acknowledged: boolean
-  sessionClosed: boolean
+  patientInSession: boolean
 }) {
   const fieldId = useId()
   const [open, setOpen] = useState(false)
@@ -19,8 +19,8 @@ export function RiskReviewControl({ eventId, userId, acknowledged, sessionClosed
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
-  if (!acknowledged && !sessionClosed) {
-    return <p className="text-xs text-muted-foreground">La sesión sigue abierta. Podrás marcar la señal como revisada cuando se cierre.</p>
+  if (!acknowledged && patientInSession) {
+    return <p className="text-xs text-muted-foreground">El paciente tiene una sesión abierta. Podrás marcar la señal como revisada cuando se cierre.</p>
   }
   if (!open) {
     return (

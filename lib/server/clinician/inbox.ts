@@ -29,6 +29,8 @@ export type InboxRow = {
   trendsByCode: Partial<Record<LongitudinalCode, number[]>>
   openTasksCount: number
   riskState: PatientRiskState
+  /** Set by `markUrgentDrafts`: the unreviewed draft itself reports urgency. */
+  urgentDraft?: boolean
 }
 
 const InboxRowSchema = z.object({

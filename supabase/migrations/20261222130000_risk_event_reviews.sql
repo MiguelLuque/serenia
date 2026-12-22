@@ -3,7 +3,7 @@
 --
 -- Until now nothing ever moved risk_events out of `open`, so one critical event
 -- kept a patient in "acute" for good. A clinician can now acknowledge a signal
--- once the session is closed, with a mandatory note, and reopen it.
+-- while the patient has no open session, with a mandatory note, and reopen it.
 --
 -- Notes live in their own table because patients can read their own risk_events
 -- rows; this table is readable by clinicians only.
@@ -47,9 +47,10 @@ begin
   if not found then
     raise exception 'Risk event not found' using errcode = '23514';
   end if;
-  -- Never lower the signal of a conversation that is still going on.
+  -- The chat rebuilds its context every turn: never lower a signal while the
+  -- patient is in any open session.
   if p_action = 'acknowledged' and exists (
-    select 1 from public.clinical_sessions where id = event.session_id and status <> 'closed'
+    select 1 from public.clinical_sessions where user_id = event.user_id and status <> 'closed'
   ) then
     raise exception 'Session still open' using errcode = '23514';
   end if;

@@ -64,7 +64,7 @@ export default async function EvolutionReportPage({ params }: { params: Promise<
         actions={<div className="print:hidden"><PrintButton /></div>}
       />
       <p className="rounded-lg border border-stone-300 bg-white p-3 text-stone-700">
-        Documento de apoyo con datos de salud. Las sesiones incluidas proceden de informes redactados con ayuda de IA y revisados por un profesional.
+        <strong className="font-semibold">Uso profesional, no entregar al paciente.</strong> Contiene datos de salud y orientación clínica. Tus notas privadas sobre las señales de riesgo no se incluyen. Las sesiones incluidas proceden de informes redactados con ayuda de IA y revisados por un profesional.
         {excludedCount > 0 && (
           <strong className="font-semibold"> {excludedCount === 1
             ? 'Hay 1 sesión cerrada sin informe revisado: su resumen no se incluye.'
@@ -90,8 +90,7 @@ export default async function EvolutionReportPage({ params }: { params: Promise<
             <ul className="divide-y divide-stone-200">
               {riskEvents.map(event => (
                 <li key={event.id} className="break-inside-avoid py-2">
-                  <span className="font-medium">{formatDate(event.createdAt)}: {riskEventLabel(event)}</span>, nivel {SEVERITY_LABEL[event.severity].toLowerCase()}, {event.acknowledged ? 'revisada' : 'sin revisar'}.
-                  {event.acknowledged && event.reviews[0] && <span className="block wrap-anywhere text-stone-700">Valoración: {event.reviews[0].note}</span>}
+                  <span className="font-medium">{formatDate(event.createdAt)}: {riskEventLabel(event)}</span>, nivel {SEVERITY_LABEL[event.severity].toLowerCase()}, {event.acknowledged ? `revisada${event.reviews[0] ? ` el ${formatDate(event.reviews[0].createdAt)}` : ''}` : 'sin revisar'}.
                 </li>
               ))}
             </ul>
