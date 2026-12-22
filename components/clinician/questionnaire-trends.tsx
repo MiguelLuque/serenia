@@ -21,7 +21,7 @@ export function QuestionnaireTrends({ results, showTable = true }: { results: Pa
     .sort((a, b) => a.scoredAt.localeCompare(b.scoredAt))
   return (
     <div className="space-y-5">
-      <div className="grid gap-x-6 gap-y-7 md:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-7 md:grid-cols-2 print:grid-cols-2">
         {LONGITUDINAL_CODES.map(code => {
           const own = dated.filter(r => r.code === code)
           const last = own.at(-1)

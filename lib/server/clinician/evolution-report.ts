@@ -17,6 +17,8 @@ export type EvolutionReport = {
   sessions: ReviewedSession[]
   /** Closed sessions left out because no professional has validated their report. */
   excludedCount: number
+  /** Reviewed sessions whose stored report no longer validates. */
+  unreadableCount: number
 }
 
 /** Built from reports a professional has reviewed; AI drafts never enter it. */
@@ -36,11 +38,13 @@ export async function getEvolutionReport(supabase: SupabaseClient<Database>, use
   const closed = detail.sessions
     .flatMap(s => (s.closedAt ? [{ id: s.id, closedAt: s.closedAt, status: s.assessmentStatus }] : []))
     .sort((a, b) => new Date(a.closedAt).getTime() - new Date(b.closedAt).getTime())
+  let unreadableCount = 0
   const sessions = closed.flatMap((session, index): ReviewedSession[] => {
     // A newer draft or rejection replaces the older reviewed report.
     if (session.status !== 'reviewed_confirmed' && session.status !== 'reviewed_modified') return []
     const parsed = AssessmentSchema.safeParse(latest.get(session.id))
-    return parsed.success ? [{ sessionId: session.id, number: index + 1, closedAt: session.closedAt, summary: parsed.data }] : []
+    if (!parsed.success) { unreadableCount += 1; return [] }
+    return [{ sessionId: session.id, number: index + 1, closedAt: session.closedAt, summary: parsed.data }]
   })
-  return { detail, sessions, excludedCount: closed.length - sessions.length }
+  return { detail, sessions, excludedCount: closed.length - sessions.length - unreadableCount, unreadableCount }
 }

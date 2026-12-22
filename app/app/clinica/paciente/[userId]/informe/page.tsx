@@ -47,7 +47,7 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
 export default async function EvolutionReportPage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params
   const supabase = await createAuthenticatedClient()
-  const { detail, sessions, excludedCount } = await getEvolutionReport(supabase, userId)
+  const { detail, sessions, excludedCount, unreadableCount } = await getEvolutionReport(supabase, userId)
   const { profile, questionnaireResults, riskEvents, openTasks, protocol } = detail
   const age = profile.birthDate ? `${calculateAge(profile.birthDate)} años. ` : ''
 
@@ -71,6 +71,7 @@ export default async function EvolutionReportPage({ params }: { params: Promise<
             : `Hay ${excludedCount} sesiones cerradas sin informe revisado: sus resúmenes no se incluyen.`}
           </strong>
         )}
+        {unreadableCount > 0 && <strong className="font-semibold"> No se han podido leer {unreadableCount} informes revisados. Consúltalos desde la ficha.</strong>}
       </p>
 
       <Section title="Cuestionarios">
