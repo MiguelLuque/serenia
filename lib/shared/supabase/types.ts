@@ -305,6 +305,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"patient_mood_checkins": {
+                  Row: {
+                    "checkin_date": string,"created_at": string,"factors": string[],"id": string,"mood": number,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checkin_date": string,"created_at"?: string,"factors"?: string[],"id"?: string,"mood": number,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "checkin_date"?: string,"created_at"?: string,"factors"?: string[],"id"?: string,"mood"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"patient_task_reports": {
+                  Row: {
+                    "created_at": string,"status": string,"task_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"status": string,"task_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"status"?: string,"task_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "patient_task_reports_owner"
+      columns: ["task_id","user_id"]
+isOneToOne: false
+      referencedRelation: "patient_tasks"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
                 },"patient_tasks": {
                   Row: {
                     "acordada_en_assessment_id": string,"acordada_en_session_id": string,"closed_at": string | null,"closed_by_assessment_id": string | null,"created_at": string,"descripcion": string,"estado": Database["public"]['Enums']["patient_task_status"],"id": string,"nota": string | null,"source_task_index": number | null,"updated_at": string,"user_id": string

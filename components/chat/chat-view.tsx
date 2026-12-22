@@ -9,6 +9,8 @@ import { DefaultChatTransport, type UIMessage } from 'ai'
 import { MessageBubble, TypingBubble } from './message-bubble'
 import { BreathingExercise } from './breathing-exercise'
 import { BrandOrb } from '@/components/brand/brand-mark'
+import { GroundingExercise } from '@/components/patient/grounding-exercise'
+import { clearQuestionnaireDrafts } from '@/lib/shared/questionnaires/draft'
 import { ChatInput } from './chat-input'
 import { CrisisBanner } from './crisis-banner'
 import { QuestionnaireCard } from './questionnaire-card'
@@ -118,6 +120,8 @@ export function ChatView({
   const [closeConfirmation, setCloseConfirmation] = useState<{ requestId: string; attempt: number } | null>(null)
   const [confirmingEnd, setConfirmingEnd] = useState(false)
   const endButtonRef = useRef<HTMLButtonElement>(null)
+  const [calmOpen, setCalmOpen] = useState(false)
+  const calmButtonRef = useRef<HTMLButtonElement>(null)
   const [closeNotice, setCloseNotice] = useState('')
   const isTimeExpired = minsLeft <= 0
   const isEnding = minsLeft > 0 && minsLeft <= 10
@@ -730,6 +734,9 @@ export function ChatView({
     lastScroll.current = { id: questionnaireId, count: messages.length }
   }, [messages, status, questionnaireId])
 
+  // Cerrada la sesión, un cuestionario a medias ya no se puede enviar.
+  useEffect(() => { if (isClosed) clearQuestionnaireDrafts() }, [isClosed])
+
   const lastMessage = messages.at(-1)
   const lastHasAssistantText = lastMessage?.role === 'assistant' && lastMessage.parts.some(part => part.type === 'text' && part.text.trim().length > 0)
   const showTyping = status === 'submitted' || (status === 'streaming' && !lastHasAssistantText)
@@ -774,9 +781,21 @@ export function ChatView({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {isEnding && !isExpired && (
             <span className="sr-only text-xs font-medium sm:not-sr-only">Queda poco tiempo.</span>
+          )}
+          {!isClosed && messages.length > 0 && (
+            <button
+              type="button"
+              ref={calmButtonRef}
+              aria-expanded={calmOpen}
+              aria-controls={calmOpen ? 'calm-panel' : undefined}
+              onClick={() => setCalmOpen(open => !open)}
+              className="min-h-9 rounded-full px-3 text-sm font-medium text-teal-800 transition-colors hover:bg-teal-50"
+            >
+              Calma
+            </button>
           )}
           {!isClosed && (
               <button
@@ -807,6 +826,16 @@ export function ChatView({
             <button type="button" autoFocus disabled={closing || status === 'submitted' || status === 'streaming'} onClick={() => { setConfirmingEnd(false); void finishSession() }} className={primaryActionClass}>Sí, terminar la sesión</button>
             <button type="button" onClick={() => { setConfirmingEnd(false); endButtonRef.current?.focus() }} className={secondaryActionClass}>Seguir en la sesión</button>
           </div>
+        </div>
+      )}
+      {calmOpen && !isClosed && messages.length > 0 && (
+        <div id="calm-panel" role="group" aria-labelledby="calm-title" className="max-h-[45dvh] shrink-0 space-y-3 overflow-y-auto rounded-2xl border border-stone-200/80 bg-white p-4 text-center">
+          <p id="calm-title" className="text-sm text-stone-700">Un momento de calma. La conversación sigue aquí y el tiempo de la sesión continúa.</p>
+          <div className="flex flex-wrap items-start justify-center gap-3">
+            <BreathingExercise />
+            <GroundingExercise />
+          </div>
+          <button type="button" onClick={() => { setCalmOpen(false); calmButtonRef.current?.focus() }} className={secondaryActionClass}>Cerrar</button>
         </div>
       )}
       {closeNotice && <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-stone-800">{closeNotice}</p>}
@@ -896,6 +925,14 @@ export function ChatView({
               Vuelve al inicio.
             </Link>
           </p>
+          {closeSignal !== 'crisis' && (
+            <div className="mt-3 space-y-1.5 text-left text-sm leading-relaxed text-stone-700">
+              <p className="font-medium text-stone-900">Qué pasa ahora</p>
+              <p>Tu profesional podrá revisar esta sesión. No hay un plazo de revisión garantizado.</p>
+              <p>Si autoriza un resumen o confirma acuerdos, los verás en el inicio y en <Link href="/app/sesiones" className="font-medium text-primary underline underline-offset-4">tus sesiones</Link>.</p>
+              <p>Si quieres parar un momento antes de seguir, tienes dos ejercicios breves en <Link href="/app/calma" className="font-medium text-primary underline underline-offset-4">Un momento de calma</Link>.</p>
+            </div>
+          )}
           {draft.trim() && <div className="mt-3 text-left">
             <label htmlFor={`unsent-${sessionId}`} className="text-sm font-medium">Borrador sin enviar</label>
             <textarea id={`unsent-${sessionId}`} value={draft} readOnly className="mt-1 block w-full rounded-lg border border-stone-300 p-2" />

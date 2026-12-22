@@ -29,6 +29,10 @@ import {
   safetyCardClass,
   safetyLinkClass,
 } from '@/components/brand/styles'
+import { MoodCheckinCard } from '@/components/patient/mood-checkin'
+import { TaskReport } from '@/components/patient/task-report'
+import { getMoodCheckins, getTaskReports } from '@/lib/server/patient-checkins/read'
+import { madridDay, type TaskReportStatus } from '@/lib/shared/patient-checkins'
 import { startSessionAction } from './actions'
 
 function formatMinutesAgo(from: string): string {
@@ -56,14 +60,14 @@ function formatAgreedOn(iso: string): string {
   return AGREED_ON_FORMATTER.format(new Date(iso))
 }
 
-function OpenAgreementsCard({ tasks }: { tasks: PatientOpenTask[] }) {
+function OpenAgreementsCard({ tasks, reports }: { tasks: PatientOpenTask[]; reports: Record<string, TaskReportStatus> | null }) {
   return (
     <section aria-labelledby="acuerdos-titulo">
       <Card className={brandCardClass}>
         <CardHeader>
           <CardTitle id="acuerdos-titulo">Tus acuerdos recientes</CardTitle>
           <CardDescription>
-            Acuerdos validados tras una revisión clínica.
+            Acuerdos validados tras una revisión clínica.{tasks.length > 0 && reports ? ' Si quieres, marca cómo los llevas.' : ''}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -77,13 +81,14 @@ function OpenAgreementsCard({ tasks }: { tasks: PatientOpenTask[] }) {
               {tasks.map((task) => (
                 <li key={task.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
                   <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-medium text-stone-800">
                       {task.descripcion}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       acordado el {formatAgreedOn(task.createdAt)}
                     </p>
+                    {reports && <TaskReport taskId={task.id} description={task.descripcion} initial={reports[task.id] ?? null} />}
                   </div>
                 </li>
               ))}
@@ -93,7 +98,7 @@ function OpenAgreementsCard({ tasks }: { tasks: PatientOpenTask[] }) {
       </Card>
       {tasks.length > 0 ? (
         <p className="mt-2 px-1 text-xs text-muted-foreground">
-          Estos acuerdos los revisó tu profesional después de una sesión.
+          Estos acuerdos los revisó tu profesional después de una sesión{reports ? ', y podrá ver lo que marques' : ''}.
           Serenia los tendrá presentes la próxima vez que hables con ella.
         </p>
       ) : null}
@@ -152,7 +157,11 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
   }
 
   const activeSession = await getOrResolveActiveSession(supabase, user.id)
-  const openTasks = await getPatientOpenTasks(supabase, user.id)
+  const [openTasks, moodCheckins] = await Promise.all([
+    getPatientOpenTasks(supabase, user.id),
+    getMoodCheckins(supabase, user.id),
+  ])
+  const taskReports = await getTaskReports(supabase, user.id, openTasks.map(task => task.id))
 
   let lastClosed:
     | {
@@ -181,6 +190,8 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
 
   const name = patientDisplayName(profile)
   const lastClosedForCrisis = lastClosed?.closureReason === 'crisis_detected'
+  // Si el registro no se puede leer, el inicio sigue funcionando sin él.
+  const moodCard = moodCheckins && <MoodCheckinCard today={moodCheckins.find(item => item.date === madridDay()) ?? null} />
   const newSessionCard = (
     <Card className={`${brandCardClass} relative overflow-hidden`}>
       <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-[radial-gradient(circle,#ccfbf1_0%,transparent_70%)] opacity-70" />
@@ -230,8 +241,9 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
             </CardContent>
           </Card>
           {openTasks.length > 0 ? (
-            <OpenAgreementsCard tasks={openTasks} />
+            <OpenAgreementsCard tasks={openTasks} reports={taskReports} />
           ) : null}
+          {moodCard}
         </>
       ) : (
         <>
@@ -249,6 +261,7 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
           ) : null}
 
           {!lastClosedForCrisis && newSessionCard}
+          {!lastClosedForCrisis && moodCard}
 
           {lastClosed?.report?.state === 'available' && !lastClosedForCrisis ? (
             <Card className={brandCardClass}>
@@ -265,11 +278,12 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
 
           {lastClosed?.report && lastClosed.report.state !== 'available' && <p role="status" className="px-1 text-sm text-muted-foreground">{REPORT_STATE_COPY[lastClosed.report.state]}</p>}
           {openTasks.length > 0 || lastClosed !== null ? (
-            <OpenAgreementsCard tasks={openTasks} />
+            <OpenAgreementsCard tasks={openTasks} reports={taskReports} />
           ) : null}
 
           {/* Tras un cierre por crisis el aviso de seguridad manda: la nueva sesión va al final. */}
           {lastClosedForCrisis && newSessionCard}
+          {lastClosedForCrisis && moodCard}
         </>
       )}
     </div>
