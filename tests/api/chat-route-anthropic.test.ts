@@ -171,6 +171,33 @@ describe('chat route through direct Anthropic', () => {
     expect(await response.text()).toContain('persisted-questionnaire')
     expect(h.state.questionnaireCreations).toHaveLength(1)
   })
+  it('keeps the item 9 notice until the model really answers', async () => {
+    directAnthropic()
+    const reply = () => anthropicStream([{ type: 'text', fragments: ['Gracias por completarlo.'] }])
+    const recorder = recordAnthropic([anthropicStream([], { stopReason: 'refusal' }), reply, reply])
+    vi.stubGlobal('fetch', strictFetch(recorder))
+    const h = await chatHarness({ directModel: haiku })
+    h.state.tables = {
+      questionnaire_instances: { id: 'quiz', questionnaire_id: 'phq9', status: 'scored', scored_at: new Date().toISOString() },
+      questionnaire_definitions: { code: 'PHQ9' },
+      questionnaire_results: { total_score: 18, severity_band: 'moderately_severe', flags_json: [{ reason: 'suicidality', itemOrder: 9 }] },
+    }
+    for (const id of ['turn-1', 'turn-2', 'turn-3']) expect((await h.post('He completado el cuestionario.', id)).status).toBe(200)
+    expect(h.state.captured.map(options => /ÍTEM 9/.test(JSON.stringify(options.system)))).toEqual([true, true, false])
+  })
+  it('does not invite to go on when the session expired during a refused reply', async () => {
+    directAnthropic()
+    const h = await chatHarness({ directModel: haiku })
+    vi.stubGlobal('fetch', async () => {
+      h.state.session.opened_at = new Date(Date.now() - 24 * 60 * 60_000).toISOString()
+      return anthropicStream([], { stopReason: 'refusal' })
+    })
+    const body = await (await h.post('Hola')).text()
+    expect(body).toContain('la sesión ha terminado')
+    expect(body).toContain('112')
+    expect(body).not.toContain('hablar de otra cosa')
+    expect(h.state.session.status).toBe('closed')
+  })
   it('does not get stuck when the text after a tool call never arrives', async () => {
     directAnthropic(true)
     const tool = () => anthropicStream([

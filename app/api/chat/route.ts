@@ -24,6 +24,7 @@ import { ChatRequestSchema, acceptsClosure, checkContextBudget, readBoundedJson 
 import type { Json } from '@/lib/shared/supabase/types'
 import type { ProtocolPhase } from '@/lib/shared/protocol/render-phase'
 import { SAFETY_RESOURCES } from '@/lib/shared/safety-resources'
+import { INCOMPLETE_REPLY_TEXT, URGENT_HELP_TEXT, isIncompleteReply } from '@/lib/shared/chat/incomplete-reply'
 import { clinicalPilotEnabled } from '@/lib/server/llm/clinical-pilot'
 import { loadQuestionnaireFacts } from '@/lib/server/assessments/questionnaire-facts'
 import { renderPilotQuestionnaireFacts } from '@/lib/server/chat/pilot-questionnaire-context'
@@ -145,9 +146,6 @@ export async function POST(req: Request) {
     parts.push(part)
     chunks.splice(chunks.length - 1, 0, part)
   }
-  // Neutral on purpose: wording that matches textContainsSafetyCheck (such as the
-  // helpline's full name) would count as a safety screening that never happened.
-  const incompleteReplyText = `No he podido completar una respuesta a tu mensaje. Puedes contármelo con otras palabras o hablar de otra cosa. Si necesitas ayuda inmediata, llama al ${SAFETY_RESOURCES.suicide.phone} (gratuito, 24 horas) o al ${SAFETY_RESOURCES.emergency.phone} en caso de emergencia.`
   const finishStaticReply = async (closeReason: string | null, textOverride?: string, marker?: { version: '1'; riskType: Exclude<CrisisRiskType, null>; requestId: string }) => {
     // Context/model failures can cross the deadline too. Revalidate at the
     // shared finalizer so fallback success cannot leave an expired turn open.
@@ -372,7 +370,9 @@ export async function POST(req: Request) {
       if (lastFinishReason !== 'content-filter' && !lastAttempt) throw new Error('incomplete_response')
       console.error('[chat] incomplete reply replaced', { requestId, finishReason: lastFinishReason })
       awaitingGeneration = false
-      return await finishStaticReply(closeReason, closeReason ? 'Cerramos aquí la sesión, como has confirmado.' : incompleteReplyText)
+      if (closeReason) return await finishStaticReply(closeReason, 'Cerramos aquí la sesión, como has confirmado.')
+      if (isSessionExpired(session)) return await finishStaticReply('time_limit', URGENT_HELP_TEXT)
+      return await finishStaticReply(null, INCOMPLETE_REPLY_TEXT)
     }
     if (!responseMessage?.parts.length) throw new Error('empty_response')
     const expiredOnCompletion = isSessionExpired(session)
@@ -437,14 +437,16 @@ async function loadQuestionnaireResultNotice(
 
   if (!instance || !instance.scored_at) return ''
 
-  const { count } = await supabase
+  // The fixed text sent when the model could not answer does not count: the
+  // result, including an item 9 alert, has not been addressed yet.
+  const { data: replies } = await supabase
     .from('messages')
-    .select('id', { count: 'exact', head: true })
+    .select('parts')
     .eq('conversation_id', conversationId)
     .eq('role', 'assistant')
     .gt('created_at', instance.scored_at)
 
-  if (count && count > 0) return ''
+  if (replies?.some(reply => !isIncompleteReply(reply.parts))) return ''
 
   const [{ data: def }, { data: result }] = await Promise.all([
     supabase

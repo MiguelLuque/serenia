@@ -19,6 +19,7 @@ export async function chatHarness(configuration: { model?: LanguageModel; direct
     activeQuestionnaire: false, questionnaireCreations: [] as any[],
     persistFailures: 0, persistAfterCommitFailures: 0, generationFailure: false, urgentReply: false, criticalQuestionnaireEvidence: false, markerReadFailure: false,
     prompt: 'Active prompt', promptFailure: false, historyFailure: false, safetyFailure: false, omitAdmittedMessage: false,
+    tables: {} as Record<string, unknown>,
     hook: async (_options: any) => { void _options },
     contextHook: async () => {},
     questionnaireHook: async () => {},
@@ -28,10 +29,11 @@ export async function chatHarness(configuration: { model?: LanguageModel; direct
     const q: any = {}
     let rowLimit = Infinity
     let requestId: string | undefined
+    let role: string | undefined
     for (const method of ['select','eq','gt','gte','in','order','limit','single','maybeSingle']) q[method] = vi.fn(() => q)
     q.limit = vi.fn((limit: number) => { rowLimit = limit; return q })
-    q.eq = vi.fn((key: string, value: string) => { if (key === 'request_id') requestId = value; return q })
-    q.then = (resolve: any, reject: any) => Promise.resolve({ data: table === 'clinical_sessions' ? state.session : table === 'chat_turns' ? requestId ? state.turns.get(requestId) ?? null : [...state.turns.values()].filter(turn => turn.status === 'completed').slice(-rowLimit)[0] ?? null : table === 'conversations' ? { id: 'conv-1', user_id: state.conversationOwner } : table === 'session_close_proposals' ? state.proposal : table === 'messages' ? state.rows.filter(row => !state.omitAdmittedMessage || !row.id.startsWith('user-turn')).slice(0, rowLimit) : null, error: table === 'messages' && state.historyFailure || table === 'chat_turns' && state.markerReadFailure ? new Error('history unavailable') : null, count: 0 }).then(resolve, reject)
+    q.eq = vi.fn((key: string, value: string) => { if (key === 'request_id') requestId = value; if (key === 'role') role = value; return q })
+    q.then = (resolve: any, reject: any) => Promise.resolve({ data: table in state.tables ? state.tables[table] : table === 'clinical_sessions' ? state.session : table === 'chat_turns' ? requestId ? state.turns.get(requestId) ?? null : [...state.turns.values()].filter(turn => turn.status === 'completed').slice(-rowLimit)[0] ?? null : table === 'conversations' ? { id: 'conv-1', user_id: state.conversationOwner } : table === 'session_close_proposals' ? state.proposal : table === 'messages' ? state.rows.filter(row => !state.omitAdmittedMessage || !row.id.startsWith('user-turn')).filter(row => !role || row.role === role).slice(0, rowLimit) : null, error: table === 'messages' && state.historyFailure || table === 'chat_turns' && state.markerReadFailure ? new Error('history unavailable') : null, count: 0 }).then(resolve, reject)
     return q
   }
   const service = { from: vi.fn(chain), rpc: vi.fn(async (name: string, args: any) => {
