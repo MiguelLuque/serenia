@@ -2,6 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 import { expect, it } from 'vitest'
 import { getEvolutionReport } from '@/lib/server/clinician/evolution-report'
 import { getSessionQuestionnaireAnswers } from '@/lib/server/clinician/questionnaire-answers'
+import { markReviewedSignals, markUrgentDrafts } from '@/lib/server/clinician/urgent-drafts'
+import type { InboxRow } from '@/lib/server/clinician/inbox'
 import type { Database } from '@/lib/shared/supabase/types'
 
 function client(tables: Record<string, unknown>) {
@@ -66,4 +68,23 @@ it('el informe de evolución solo incluye sesiones revisadas y cuenta las que fa
   expect(report.sessions.map(s => [s.number, s.summary.chief_complaint])).toEqual([[1, 'Revisado']])
   expect(report.excludedCount).toBe(2)
   expect(report.detail).toMatchObject({ riskReviewState: 'missing', mood: { state: 'missing' }, protocol: { completed: 3 } })
+})
+
+const inboxRow = (sessionId: string, assessmentStatus: InboxRow['assessmentStatus']) => ({ sessionId, assessmentStatus }) as InboxRow
+
+it('marca los borradores que ya dicen urgente y avisa si no pudo leerlos', async () => {
+  const rows = [inboxRow('a', 'draft_ai'), inboxRow('b', 'draft_ai')]
+  const marked = await markUrgentDrafts(client({ assessments: [
+    { session_id: 'a', risk: { suicidality: 'active' }, actions: [] }, { session_id: 'b', risk: { suicidality: 'none' }, actions: [] },
+  ] }), rows)
+  expect(marked.map(r => r.urgentDraft)).toEqual([true, undefined])
+  await expect(markUrgentDrafts(client({ assessments: 'missing' }), rows)).rejects.toBeTruthy()
+})
+
+it('solo da por atendida una sesión sin informe si todas sus señales están revisadas', async () => {
+  const rows = ['todas', 'alguna', 'ninguna'].map(id => inboxRow(id, 'requires_manual_review'))
+  const marked = await markReviewedSignals(client({ risk_events: [
+    { session_id: 'todas', status: 'acknowledged' }, { session_id: 'alguna', status: 'acknowledged' }, { session_id: 'alguna', status: 'open' },
+  ] }), rows)
+  expect(marked.map(r => r.signalsReviewed)).toEqual([true, undefined, undefined])
 })

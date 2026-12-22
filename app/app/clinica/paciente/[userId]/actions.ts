@@ -25,7 +25,7 @@ export async function reviewRiskEventAction(
   if (error) {
     console.error('[reviewRiskEventAction] failed', { code: error.code })
     if (error.message.includes('already changed')) return { ok: false, error: 'La señal ya había cambiado. Recarga la página.' }
-    if (error.message.includes('still open')) return { ok: false, error: 'El paciente tiene una sesión abierta. Espera a que se cierre.' }
+    if (error.message.includes('still open')) return { ok: false, error: 'El paciente tiene una sesión abierta. Podrás marcarla cuando se cierre; si la dejó a medias, se cierra sola en el repaso diario.' }
     return { ok: false, error: 'No se pudo guardar la revisión. Vuelve a intentarlo.' }
   }
   revalidatePath('/app')

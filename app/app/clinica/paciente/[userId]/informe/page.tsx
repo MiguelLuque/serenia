@@ -7,7 +7,7 @@ import { protocolSummary } from '@/components/clinician/protocol-card'
 import { QuestionnaireTrends, ResultsTable } from '@/components/clinician/questionnaire-trends'
 import type { AssessmentSummary } from '@/lib/server/assessments/generator'
 import { getEvolutionReport } from '@/lib/server/clinician/evolution-report'
-import { createAuthenticatedClient } from '@/lib/server/supabase/server'
+import { requireClinician } from '@/lib/server/clinician/require-clinician'
 import { calculateAge, formatDate } from '@/lib/shared/clinician/format'
 import { riskEventLabel, SEVERITY_LABEL } from '@/lib/shared/clinician/risk-labels'
 
@@ -46,7 +46,7 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
 
 export default async function EvolutionReportPage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params
-  const supabase = await createAuthenticatedClient()
+  const supabase = await requireClinician()
   const { detail, sessions, excludedCount, unreadableCount } = await getEvolutionReport(supabase, userId)
   const { profile, questionnaireResults, riskEvents, openTasks, protocol } = detail
   const age = profile.birthDate ? `${calculateAge(profile.birthDate)} años. ` : ''
@@ -87,6 +87,7 @@ export default async function EvolutionReportPage({ params }: { params: Promise<
         {riskEvents.length === 0 ? <p className="text-muted-foreground">Sin señales registradas.</p> : (
           <>
             <p className="text-muted-foreground">Los tipos y niveles registrados requieren valoración clínica y no confirman por sí solos un diagnóstico.</p>
+            {detail.riskReviewState === 'failed' && <p role="alert" className="text-red-800">No se pudieron cargar las fechas de revisión. Recarga antes de imprimir.</p>}
             <ul className="divide-y divide-stone-200">
               {riskEvents.map(event => (
                 <li key={event.id} className="break-inside-avoid py-2">

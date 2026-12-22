@@ -1,11 +1,11 @@
 import { PageHeader } from '@/components/brand/page-header'
 import { PatientList } from '@/components/clinician/patient-list'
-import { createAuthenticatedClient } from '@/lib/server/supabase/server'
+import { requireClinician } from '@/lib/server/clinician/require-clinician'
 import { getClinicianPatients } from '@/lib/server/clinician/patients'
 import { protocolProgress } from '@/lib/shared/clinician/protocol-progress'
 
 export default async function PatientsIndexPage() {
-  const supabase = await createAuthenticatedClient()
+  const supabase = await requireClinician()
   const { patients, inSession, truncated } = await getClinicianPatients(supabase)
   const rows = patients.map(patient => {
     const { daysSinceLast, skippedWeek } = protocolProgress({

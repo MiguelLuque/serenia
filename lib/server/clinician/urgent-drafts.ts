@@ -1,7 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/shared/supabase/types'
-import { isPendingReview } from '@/lib/shared/clinician/review-deadline'
+import { isPendingReview, lacksReport } from '@/lib/shared/clinician/review-deadline'
 import type { InboxRow } from './inbox'
 
 /** Signed as same-day: ideation, aggression plan or an [URGENTE] action. */
@@ -24,4 +24,15 @@ export async function markUrgentDrafts(supabase: SupabaseClient<Database>, rows:
   if (error) throw error
   const urgent = new Set((data ?? []).filter(row => draftIsUrgent(row.risk, row.actions)).map(row => row.session_id))
   return rows.map(row => (urgent.has(row.sessionId) ? { ...row, urgentDraft: true } : row))
+}
+
+/** Throws like `markUrgentDrafts`. Without this mark a session keeps asking for attention. */
+export async function markReviewedSignals(supabase: SupabaseClient<Database>, rows: InboxRow[]): Promise<InboxRow[]> {
+  const ids = rows.filter(row => lacksReport(row.assessmentStatus)).map(row => row.sessionId)
+  if (ids.length === 0) return rows
+  const { data, error } = await supabase.from('risk_events').select('session_id, status').in('session_id', ids)
+  if (error) throw error
+  const pending = new Set((data ?? []).filter(event => event.status === 'open' || event.status === 'escalated').map(event => event.session_id))
+  const reviewed = new Set((data ?? []).map(event => event.session_id).filter(id => !pending.has(id)))
+  return rows.map(row => (reviewed.has(row.sessionId) ? { ...row, signalsReviewed: true } : row))
 }

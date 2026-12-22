@@ -38,8 +38,9 @@ it('recuerda los informes fuera de plazo y calla cuando no hay', () => {
   view.rerender(<OverdueReviews rows={[{ ...row, assessmentStatus: 'reviewed_confirmed' }]} hasMore={false} now={now} />)
   expect(view.container.innerHTML).toBe('')
   view.rerender(<OverdueReviews rows={[{ ...row, assessmentStatus: 'requires_manual_review' }]} hasMore={false} now={now} />)
+  expect(screen.getByRole('heading').textContent).toBe('1 sesión con riesgo no tiene informe')
+  view.rerender(<OverdueReviews rows={[{ ...row, assessmentStatus: 'requires_manual_review', signalsReviewed: true }]} hasMore={false} now={now} />)
   expect(screen.queryByRole('heading')).toBeNull()
-  expect(screen.getByText(/1 sesión no tiene informe/).textContent).toContain('1 tiene riesgo asociado')
 })
 
 const ids = { eventId: '11111111-1111-4111-8111-111111111111', userId: '22222222-2222-4222-8222-222222222222' }

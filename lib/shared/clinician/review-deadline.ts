@@ -1,10 +1,10 @@
 import type { AssessmentStatus } from '@/lib/shared/clinician/assessment-labels'
 
 /**
- * Review times signed by Pablo (handoff plan 8, decisión 6): urgent reports the
- * same day, everything else within 48 hours.
+ * Review times signed by Pablo (docs/architecture/decisions.md, «SLA del
+ * clínico»): urgent reports the same day, everything else within 72 hours.
  */
-export const REVIEW_WINDOW_HOURS = 48
+export const REVIEW_WINDOW_HOURS = 72
 
 export type ReviewDeadlineInput = {
   closedAt: string | null
@@ -13,6 +13,7 @@ export type ReviewDeadlineInput = {
   riskState: 'none' | 'watch' | 'active' | 'acute'
   topRisk: 'low' | 'moderate' | 'high' | 'critical' | null
   urgentDraft?: boolean
+  signalsReviewed?: boolean
 }
 
 const MADRID_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -31,7 +32,15 @@ export function isUrgentReview(row: Pick<ReviewDeadlineInput, 'hasCrisis' | 'ris
     || row.topRisk === 'high' || row.topRisk === 'critical' || row.urgentDraft === true
 }
 
-/** Urgent: closed on an earlier Madrid day. Otherwise: closed over 48 h ago. */
+/**
+ * A session with risk and no report still needs a person to read it. There is
+ * no report to review, so it clears once its risk signals are all reviewed.
+ */
+export function needsAttentionWithoutReport(row: ReviewDeadlineInput): boolean {
+  return lacksReport(row.assessmentStatus) && isUrgentReview(row) && !row.signalsReviewed
+}
+
+/** Urgent: closed on an earlier Madrid day. Otherwise: closed over 72 h ago. */
 export function isReviewOverdue(row: ReviewDeadlineInput, now: Date = new Date()): boolean {
   if (!row.closedAt || !isPendingReview(row.assessmentStatus) || lacksReport(row.assessmentStatus)) return false
   const closed = new Date(row.closedAt)

@@ -7,7 +7,7 @@ import { getOrResolveActiveSession } from '@/lib/server/sessions/service'
 import { getOpenSessionRiskSignals, type OpenSessionRiskSignal } from '@/lib/server/clinician/open-risk'
 import { OpenRiskSignals } from '@/components/clinician/open-risk-signals'
 import { getClinicianInboxPage, type InboxRow } from '@/lib/server/clinician/inbox'
-import { markUrgentDrafts } from '@/lib/server/clinician/urgent-drafts'
+import { markReviewedSignals, markUrgentDrafts } from '@/lib/server/clinician/urgent-drafts'
 import {
   getPatientOpenTasks,
   type PatientOpenTask,
@@ -131,14 +131,15 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
     catch { openRiskUnavailable = true; console.error('[inbox] open-session risk signals unavailable') }
     let rows = inboxRows
     let draftsChecked = true
-    try { rows = await markUrgentDrafts(supabase, inboxRows) }
+    const markRows = async (list: InboxRow[]) => markReviewedSignals(supabase, await markUrgentDrafts(supabase, list))
+    try { rows = await markRows(inboxRows) }
     catch { draftsChecked = false; console.error('[inbox] draft urgency unavailable') }
     // Page 1 of the pending view already holds the top 100; read it otherwise.
     let pending: { rows: InboxRow[]; hasMore: boolean } | null = pendingOnly && page === 1 ? { rows, hasMore } : null
     if (!pending) {
       try {
         const first = await getClinicianInboxPage(supabase, { page: 1, pendingOnly: true })
-        pending = { rows: await markUrgentDrafts(supabase, first.rows), hasMore: first.hasMore }
+        pending = { rows: await markRows(first.rows), hasMore: first.hasMore }
       } catch { console.error('[inbox] overdue reviews unavailable') }
     }
     const tabClass = (active: boolean) =>

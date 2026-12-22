@@ -20,7 +20,7 @@ export function RiskReviewControl({ eventId, userId, acknowledged, patientInSess
   const [isPending, startTransition] = useTransition()
 
   if (!acknowledged && patientInSession) {
-    return <p className="text-xs text-muted-foreground">El paciente tiene una sesión abierta. Podrás marcar la señal como revisada cuando se cierre.</p>
+    return <p className="text-xs text-muted-foreground">El paciente tiene una sesión abierta. Podrás marcar la señal como revisada cuando se cierre. Si la dejó a medias, se cierra sola en el repaso diario.</p>
   }
   if (!open) {
     return (

@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/brand/page-header'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
-import { createAuthenticatedClient } from '@/lib/server/supabase/server'
+import { requireClinician } from '@/lib/server/clinician/require-clinician'
 import { getPatientDetail } from '@/lib/server/clinician/patient'
 import { assessmentStatusLabel } from '@/lib/shared/clinician/assessment-labels'
 import { formatDate, formatDateTime, calculateAge } from '@/lib/shared/clinician/format'
@@ -54,7 +54,7 @@ export default async function PatientDetailPage({
   params: Promise<{ userId: string }>
 }) {
   const { userId } = await params
-  const supabase = await createAuthenticatedClient()
+  const supabase = await requireClinician()
   const detail = await getPatientDetail(supabase, userId)
 
   const { profile, questionnaireResults, riskEvents, sessions, openTasks } =

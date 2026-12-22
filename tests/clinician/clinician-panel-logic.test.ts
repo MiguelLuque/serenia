@@ -3,7 +3,7 @@ import type { InboxRow } from '@/lib/server/clinician/inbox'
 import { aggregatePatients } from '@/lib/server/clinician/patients'
 import { optionalRead } from '@/lib/server/clinician/optional-read'
 import { draftIsUrgent } from '@/lib/server/clinician/urgent-drafts'
-import { isReviewOverdue } from '@/lib/shared/clinician/review-deadline'
+import { isReviewOverdue, needsAttentionWithoutReport } from '@/lib/shared/clinician/review-deadline'
 import { PROTOCOL_PHASE_TITLES, protocolProgress } from '@/lib/shared/clinician/protocol-progress'
 import { renderProtocolPhaseBlock, type ProtocolPhase } from '@/lib/shared/protocol/render-phase'
 import { SCORE_SCALES } from '@/lib/shared/questionnaires/bands'
@@ -17,9 +17,9 @@ const row = (over: Partial<InboxRow>): InboxRow => ({
 })
 
 describe('plazo de revisión', () => {
-  it('da 48 horas a los informes normales', () => {
-    expect(isReviewOverdue(row({ closedAt: '2026-12-20T12:00:00Z' }), now)).toBe(false)
-    expect(isReviewOverdue(row({ closedAt: '2026-12-20T11:59:00Z' }), now)).toBe(true)
+  it('da 72 horas a los informes normales', () => {
+    expect(isReviewOverdue(row({ closedAt: '2026-12-19T12:00:00Z' }), now)).toBe(false)
+    expect(isReviewOverdue(row({ closedAt: '2026-12-19T11:59:00Z' }), now)).toBe(true)
   })
   it('pide los urgentes el mismo día de Madrid', () => {
     // 23:30 UTC on the 21st is already the 22nd in Madrid.
@@ -36,6 +36,13 @@ describe('plazo de revisión', () => {
     expect(draftIsUrgent({ heteroaggression: 'plan' }, [])).toBe(true)
     expect(draftIsUrgent({ suicidality: 'passive', self_harm: 'historic' }, ['[CONSULTA] Valorar'])).toBe(false)
     expect(draftIsUrgent(null, null)).toBe(false)
+  })
+  it('pide atender el riesgo sin informe hasta que se revisan sus señales', () => {
+    const crisis = row({ assessmentStatus: 'requires_manual_review', hasCrisis: true, topRisk: 'critical' })
+    expect(needsAttentionWithoutReport(crisis)).toBe(true)
+    expect(needsAttentionWithoutReport({ ...crisis, signalsReviewed: true })).toBe(false)
+    expect(needsAttentionWithoutReport({ ...crisis, assessmentStatus: 'draft_ai' })).toBe(false)
+    expect(needsAttentionWithoutReport(row({ assessmentStatus: 'requires_manual_review' }))).toBe(false)
   })
   it('nunca reclama lo ya revisado ni lo que no tiene informe que revisar', () => {
     const old = '2026-12-01T10:00:00Z'

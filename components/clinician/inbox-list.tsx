@@ -5,7 +5,7 @@ import {
   LONGITUDINAL_CODES,
   QUESTIONNAIRE_REGISTRY,
 } from '@/lib/shared/questionnaires/registry'
-import { isReviewOverdue } from '@/lib/shared/clinician/review-deadline'
+import { isReviewOverdue, needsAttentionWithoutReport } from '@/lib/shared/clinician/review-deadline'
 import { PROTOCOL_SESSIONS } from '@/lib/shared/clinician/protocol-progress'
 import { RiskStateBadge } from '@/components/clinician/risk-state-badge'
 import { Badge } from '@/components/ui/badge'
@@ -86,8 +86,11 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
                 {isReviewOverdue(row) && (
                   <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-950">Fuera de plazo</Badge>
                 )}
+                {needsAttentionWithoutReport(row) && (
+                  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-950">Riesgo por atender</Badge>
+                )}
                 {row.urgentDraft && <Badge variant="destructive">Borrador urgente</Badge>}
-                {row.sessionNumber === PROTOCOL_SESSIONS && <Badge variant="secondary">Última sesión</Badge>}
+                {row.sessionNumber === PROTOCOL_SESSIONS && <Badge variant="secondary">Sesión {PROTOCOL_SESSIONS} de {PROTOCOL_SESSIONS}</Badge>}
                 <RiskStateBadge state={row.riskState} />
                 {row.hasCrisis && (
                   <Badge variant="destructive">CRISIS</Badge>
