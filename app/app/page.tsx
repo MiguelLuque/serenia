@@ -11,6 +11,7 @@ import {
   getPatientOpenTasks,
   type PatientOpenTask,
 } from '@/lib/server/patient-tasks/open-tasks'
+import { OverdueReviews } from '@/components/clinician/overdue-reviews'
 import { InboxList } from '@/components/clinician/inbox-list'
 import { Button } from '@/components/ui/button'
 import {
@@ -122,6 +123,12 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
     let openRiskUnavailable = false
     try { openRiskSignals = await getOpenSessionRiskSignals(supabase) }
     catch { openRiskUnavailable = true; console.error('[inbox] open-session risk signals unavailable') }
+    // Page 1 of the pending view already holds the top 100; read it otherwise.
+    let pending: Awaited<ReturnType<typeof getClinicianInboxPage>> | null = pendingOnly && page === 1 ? { rows, hasMore } : null
+    if (!pending) {
+      try { pending = await getClinicianInboxPage(supabase, { page: 1, pendingOnly: true }) }
+      catch { console.error('[inbox] overdue reviews unavailable') }
+    }
     const tabClass = (active: boolean) =>
       `inline-flex min-h-11 sm:min-h-9 items-center rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
         active ? 'bg-white text-primary shadow-sm ring-1 ring-stone-900/5' : 'text-muted-foreground hover:text-stone-900'
@@ -137,6 +144,7 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
         />
         <OpenRiskSignals signals={openRiskSignals} />
         {openRiskUnavailable && <p role="alert" className="text-sm text-red-800">No se pudieron comprobar las señales de riesgo de sesiones abiertas. Recarga para reintentar.</p>}
+        {pending && <OverdueReviews rows={pending.rows} hasMore={pending.hasMore} />}
         <nav aria-label="Filtros de bandeja" className="inline-flex gap-1 rounded-full bg-muted p-1">
           <Link href="/app" aria-current={pendingOnly ? 'page' : undefined} className={tabClass(pendingOnly)}>Pendientes</Link>
           <Link href="/app?view=all" aria-current={!pendingOnly ? 'page' : undefined} className={tabClass(!pendingOnly)}>Todas</Link>

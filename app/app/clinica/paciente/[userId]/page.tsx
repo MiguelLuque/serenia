@@ -4,7 +4,15 @@ import Link from 'next/link'
 import { createAuthenticatedClient } from '@/lib/server/supabase/server'
 import { getPatientDetail } from '@/lib/server/clinician/patient'
 import { assessmentStatusLabel } from '@/lib/shared/clinician/assessment-labels'
+import { formatDate, formatDateTime, calculateAge } from '@/lib/shared/clinician/format'
+import { riskEventLabel, SEVERITY_LABEL } from '@/lib/shared/clinician/risk-labels'
+import { MoodCard } from '@/components/clinician/mood-card'
+import { ProtocolCard } from '@/components/clinician/protocol-card'
+import { QuestionnaireTrends } from '@/components/clinician/questionnaire-trends'
+import { RiskReviewControl } from '@/components/clinician/risk-review-control'
+import { brandOutlineButtonClass } from '@/components/brand/styles'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -29,53 +37,16 @@ const SEVERITY_VARIANT: Record<
   critical: 'destructive',
 }
 
-const SEVERITY_LABEL: Record<string, string> = {
-  low: 'Baja',
-  moderate: 'Moderada',
-  high: 'Alta',
-  critical: 'Crítica',
+const TASK_STATUS_LABEL: Record<'pendiente' | 'parcial', string> = {
+  pendiente: 'Pendiente',
+  parcial: 'Parcial',
 }
 
-const RISK_TYPE_LABEL: Record<string, string> = {
-  suicidal_ideation: 'Ideación suicida',
-  self_harm: 'Autolesión',
-  severe_distress: 'Malestar severo',
-  crisis_other: 'Otra crisis',
-}
-
-const QUESTIONNAIRE_LABEL: Record<string, string> = {
-  PHQ9: 'PHQ-9',
-  GAD7: 'GAD-7',
-}
-
-function calculateAge(birthDate: string): number {
-  const birth = new Date(birthDate)
-  const now = new Date()
-  let age = now.getFullYear() - birth.getFullYear()
-  const m = now.getMonth() - birth.getMonth()
-  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--
-  return age
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('es-ES', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-}
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('es-ES', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
+const PATIENT_REPORT_LABEL = {
+  hecho: 'Dice que lo ha hecho',
+  a_medias: 'Dice que lo lleva a medias',
+  me_cuesta: 'Dice que le cuesta',
+} as const
 
 export default async function PatientDetailPage({
   params,
@@ -89,11 +60,6 @@ export default async function PatientDetailPage({
   const { profile, questionnaireResults, riskEvents, sessions, openTasks } =
     detail
 
-  const TASK_STATUS_LABEL: Record<'pendiente' | 'parcial', string> = {
-    pendiente: 'Pendiente',
-    parcial: 'Parcial',
-  }
-
   return (
     <div className="space-y-6">
       {/* Cabecera */}
@@ -106,8 +72,15 @@ export default async function PatientDetailPage({
           eyebrow="Paciente"
           title={profile.displayName ?? 'Paciente sin nombre'}
           description={profile.birthDate ? `${calculateAge(profile.birthDate)} años` : undefined}
+          actions={
+            <Button variant="outline" className={brandOutlineButtonClass} nativeButton={false} render={<Link href={`/app/clinica/paciente/${userId}/informe`} />}>
+              Informe de evolución
+            </Button>
+          }
         />
       </div>
+
+      <ProtocolCard progress={detail.protocol} />
 
       {/* Tendencias cuestionarios */}
       <Card>
@@ -120,40 +93,12 @@ export default async function PatientDetailPage({
               Sin cuestionarios completados.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Cuestionario</th>
-                    <th className="py-2 pr-3 font-medium">Fecha</th>
-                    <th className="py-2 pr-3 font-medium">Puntuación</th>
-                    <th className="py-2 font-medium">Nivel</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {questionnaireResults.map((r, i) => (
-                    <tr
-                      key={`${r.code}-${r.scoredAt ?? i}`}
-                      className="border-b last:border-b-0"
-                    >
-                      <td className="py-2 pr-3 font-medium">
-                        {QUESTIONNAIRE_LABEL[r.code] ?? r.code}
-                      </td>
-                      <td className="py-2 pr-3 text-muted-foreground">
-                        {formatDate(r.scoredAt)}
-                      </td>
-                      <td className="py-2 pr-3">{r.totalScore}</td>
-                      <td className="py-2">
-                        <Badge variant="secondary">{r.severityBand}</Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <QuestionnaireTrends results={questionnaireResults} />
           )}
         </CardContent>
       </Card>
+
+      <MoodCard mood={detail.mood} />
 
       {/* Eventos de riesgo */}
       <Card>
@@ -169,10 +114,7 @@ export default async function PatientDetailPage({
           ) : (
             <ul className="space-y-2">
               {riskEvents.map((event) => {
-                const recordedType = RISK_TYPE_LABEL[event.riskType] ?? event.riskType
-                const label = event.provenance === 'automatic_lexical'
-                  ? 'Señal automática de seguridad'
-                  : event.provenance === 'unknown' ? `Tipo registrado: ${recordedType}` : recordedType
+                const label = riskEventLabel(event)
                 const severityVariant =
                   SEVERITY_VARIANT[event.severity] ?? 'secondary'
                 const severityLabel =
@@ -197,11 +139,14 @@ export default async function PatientDetailPage({
                         {formatDateTime(event.createdAt)}
                       </div>
                     </div>
-                    <Badge variant={severityVariant}>{severityLabel}</Badge>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <Badge variant={event.acknowledged ? 'outline' : severityVariant}>{severityLabel}</Badge>
+                      {event.acknowledged && <Badge variant="secondary">Revisada</Badge>}
+                    </div>
                   </div>
                 )
                 return (
-                  <li key={event.id}>
+                  <li key={event.id} className="space-y-2">
                     {event.sessionId ? (
                       <Link
                         href={`/app/clinica/sesion/${event.sessionId}`}
@@ -211,6 +156,27 @@ export default async function PatientDetailPage({
                       </Link>
                     ) : (
                       body
+                    )}
+                    {event.reviews.length > 0 && (
+                      <div className="space-y-1 border-l-2 border-stone-300 pl-3 text-sm">
+                        {event.reviews.map(review => (
+                          <p key={review.createdAt} className="wrap-anywhere">
+                            <span className="text-muted-foreground">
+                              {review.action === 'acknowledged' ? 'Revisada' : 'Reabierta'} el {formatDateTime(review.createdAt)}:
+                            </span>{' '}
+                            {review.note}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                    {detail.riskReviewAvailable && (
+                      <RiskReviewControl
+                        key={String(event.acknowledged)}
+                        eventId={event.id}
+                        userId={userId}
+                        acknowledged={event.acknowledged}
+                        sessionClosed={event.sessionClosed}
+                      />
                     )}
                   </li>
                 )
@@ -241,6 +207,11 @@ export default async function PatientDetailPage({
                         <div className="font-medium">{task.descripcion}</div>
                         {task.nota && (
                           <div className="text-muted-foreground">{task.nota}</div>
+                        )}
+                        {task.patientReport && (
+                          <div className="text-stone-700">
+                            {PATIENT_REPORT_LABEL[task.patientReport.status]} ({formatDate(task.patientReport.updatedAt)})
+                          </div>
                         )}
                       </div>
                       <Badge variant="secondary">

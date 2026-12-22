@@ -656,6 +656,8 @@ try:
         raise RuntimeError('Opt-out race persisted observations')
     query(f"delete from auth.users where id in ('{pu}','{pv}');")
     print('PASS profile concurrent claims/start/replay/reviews, sibling correction winner, independent owners and opt-out fencing')
+    query((ROOT / 'supabase/tests/risk-event-reviews.sql').read_text())
+    print('PASS risk signal review: clinician only, closed session, private note, reopen and inbox priority')
     query((ROOT / 'supabase/tests/read-policy-equivalence.sql').read_text())
     print('PASS baseline/new read rowsets across owner, foreign, clinician, anon and inherited authenticated role')
 finally:

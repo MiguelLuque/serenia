@@ -551,6 +551,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"risk_event_reviews": {
+                  Row: {
+                    "action": string,"created_at": string,"id": string,"note": string,"reviewed_by": string | null,"risk_event_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"created_at"?: string,"id"?: string,"note": string,"reviewed_by"?: string | null,"risk_event_id": string
+                  }
+                  Update: {
+                    "action"?: string,"created_at"?: string,"id"?: string,"note"?: string,"reviewed_by"?: string | null,"risk_event_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "risk_event_reviews_risk_event_id_fkey"
+      columns: ["risk_event_id"]
+isOneToOne: false
+      referencedRelation: "risk_events"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"risk_events": {
                   Row: {
                     "acknowledged_at": string | null,"closed_at": string | null,"conversation_id": string | null,"created_at": string,"id": string,"payload_json": NonNullable<Json>,"risk_type": Database["public"]['Enums']["risk_type"],"session_id": string | null,"severity": Database["public"]['Enums']["risk_severity"],"source_type": string,"status": Database["public"]['Enums']["risk_status"],"user_id": string
@@ -924,6 +944,9 @@ isOneToOne: false
                            },
 "review_profile_observation":
 { Args: { "p_action": string,"p_expected_updated_at": string,"p_observation_id": string }; Returns: undefined
+                           },
+"review_risk_event":
+{ Args: { "p_action": string,"p_event_id": string,"p_note": string }; Returns: undefined
                            },
 "set_profile_enabled":
 { Args: { "p_enabled": boolean }; Returns: undefined
