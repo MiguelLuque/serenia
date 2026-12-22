@@ -33,6 +33,8 @@ import { loadProfileContext } from '@/lib/server/profile/context'
 import { enqueueProfileExtraction } from '@/lib/server/profile/dispatch'
 
 export const maxDuration = 60
+// Mirrors the limit enforced by begin_chat_turn_after_onboarding.
+const MAX_TURN_ATTEMPTS = 3
 
 function replay(chunks: UIMessageChunk[]) {
   return createUIMessageStreamResponse({ stream: new ReadableStream({ start(controller) { for (const chunk of chunks) controller.enqueue(chunk); controller.close() } }), headers: { 'Cache-Control': 'no-store' } })
@@ -65,7 +67,7 @@ export async function POST(req: Request) {
   const { data: ready, error: readinessError } = await supabase.rpc('get_onboarding_ready')
   if (readinessError || ready !== true) return Response.json({ error: 'Completa los datos y la aceptación vigente', onboardingRequired: true }, { status: 403 })
   const pilot = clinicalPilotEnabled(process.env, user.id)
-  const { data: existingTurn, error: existingTurnError } = await service.from('chat_turns').select('request_id,status,response_chunks,response_parts,safety_answer,safety_answer_risk_type,previous_request_id').eq('session_id', sessionId).eq('user_id', user.id).eq('request_id', requestId).maybeSingle()
+  const { data: existingTurn, error: existingTurnError } = await service.from('chat_turns').select('request_id,status,attempts,response_chunks,response_parts,safety_answer,safety_answer_risk_type,previous_request_id').eq('session_id', sessionId).eq('user_id', user.id).eq('request_id', requestId).maybeSingle()
   if (existingTurnError) return Response.json({ error: 'No se pudo comprobar el turno. Conserva el texto y reintenta.', requestId }, { status: 503 })
   const retryCandidate = existingTurn?.safety_answer && existingTurn?.safety_answer_risk_type
     ? { category: existingTurn.safety_answer as SafetyClarificationReply, riskType: existingTurn.safety_answer_risk_type as Exclude<CrisisRiskType, null>, promptRequestId: existingTurn.previous_request_id as string | null }
@@ -143,7 +145,10 @@ export async function POST(req: Request) {
     parts.push(part)
     chunks.splice(chunks.length - 1, 0, part)
   }
-  const finishStaticReply = async (closeReason: 'time_limit' | null, textOverride?: string, marker?: { version: '1'; riskType: Exclude<CrisisRiskType, null>; requestId: string }) => {
+  // Neutral on purpose: wording that matches textContainsSafetyCheck (such as the
+  // helpline's full name) would count as a safety screening that never happened.
+  const incompleteReplyText = `No he podido completar una respuesta a tu mensaje. Puedes contármelo con otras palabras o hablar de otra cosa. Si necesitas ayuda inmediata, llama al ${SAFETY_RESOURCES.suicide.phone} (gratuito, 24 horas) o al ${SAFETY_RESOURCES.emergency.phone} en caso de emergencia.`
+  const finishStaticReply = async (closeReason: string | null, textOverride?: string, marker?: { version: '1'; riskType: Exclude<CrisisRiskType, null>; requestId: string }) => {
     // Context/model failures can cross the deadline too. Revalidate at the
     // shared finalizer so fallback success cannot leave an expired turn open.
     if (!closeReason && isSessionExpired(session)) closeReason = 'time_limit'
@@ -255,7 +260,7 @@ export async function POST(req: Request) {
     let modelStep = 0
     let toolContinuationRequired = false
     let validToolContinuation = false
-    let replyCutOff = false
+    let lastFinishReason: string | null = null
     let lastStepCalledTools = false
     let actionQueue: Promise<unknown> = Promise.resolve()
     const runToolAction = <T,>(action: () => Promise<T>) => {
@@ -309,7 +314,7 @@ export async function POST(req: Request) {
         return {}
       },
       onStepFinish: step => {
-        replyCutOff = step.finishReason === 'length' || step.finishReason === 'content-filter'
+        lastFinishReason = step.finishReason
         lastStepCalledTools = step.toolCalls.length > 0
         if (!pilot) return
         if (step.stepNumber === 0) toolContinuationRequired = step.toolCalls.length > 0
@@ -354,12 +359,22 @@ export async function POST(req: Request) {
       chunks.push(value)
       if (JSON.stringify(chunks).length > 100_000) { await reader.cancel(); throw new Error('response_limit') }
     }
-    if (!responseMessage?.parts.length || (toolContinuationRequired && !validToolContinuation)) throw new Error('empty_response')
-    // A reply cut by the token limit or a provider filter, or one without
-    // visible text, is a failed turn the person can retry, never a stored answer.
-    // A single-step tool call may legitimately arrive without text.
-    if (replyCutOff) throw new Error('incomplete_response')
-    if (!lastStepCalledTools && !responseMessage.parts.some(part => part.type === 'text' && part.text.trim())) throw new Error('empty_response')
+    // Never store a reply that was cut off (token limit, provider filter, dropped
+    // stream) or has no visible text. A single-step tool call may lack text.
+    const cutOff = lastFinishReason !== null && lastFinishReason !== 'stop' && lastFinishReason !== 'tool-calls'
+    const missingText = (toolContinuationRequired && !validToolContinuation)
+      || (!lastStepCalledTools && !responseMessage?.parts.some(part => part.type === 'text' && part.text.trim()))
+    if (cutOff || missingText) {
+      // A failed turn blocks the next ordinary message and SQL admits only three
+      // attempts, so a filter (likely to repeat) or the last attempt completes
+      // the turn with a fixed text instead of leaving the person stuck.
+      const lastAttempt = (existingTurn?.attempts ?? 0) >= MAX_TURN_ATTEMPTS - 1
+      if (lastFinishReason !== 'content-filter' && !lastAttempt) throw new Error('incomplete_response')
+      console.error('[chat] incomplete reply replaced', { requestId, finishReason: lastFinishReason })
+      awaitingGeneration = false
+      return await finishStaticReply(closeReason, closeReason ? 'Cerramos aquí la sesión, como has confirmado.' : incompleteReplyText)
+    }
+    if (!responseMessage?.parts.length) throw new Error('empty_response')
     const expiredOnCompletion = isSessionExpired(session)
     if (!closeReason && expiredOnCompletion) { closeReason = 'time_limit'; proposal = null }
     if (closureClarification && !closeReason) {

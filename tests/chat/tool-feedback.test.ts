@@ -55,8 +55,8 @@ it('uses a single generation for a normal reply without tools', async () => {
 it.each(['length', 'content-filter'] as const)('never stores a reply that ended by %s, with any provider', async reason => {
   const model = new MockLanguageModelV3({ doStream: [stream([{ type: 'text-start', id: 'reply' }, { type: 'text-delta', id: 'reply', delta: 'Puedes llamar al' }, { type: 'text-end', id: 'reply' }], reason)] })
   const h = await chatHarness({ model })
-  expect((await h.post()).status).toBe(503)
-  expect(h.state.rows.filter(row => row.role === 'assistant')).toHaveLength(0)
+  expect((await h.post()).status).toBe(reason === 'length' ? 503 : 200)
+  expect(JSON.stringify(h.state.rows)).not.toContain('Puedes llamar al')
 })
 
 it('keeps a single-step tool proposal that arrives without text', async () => {

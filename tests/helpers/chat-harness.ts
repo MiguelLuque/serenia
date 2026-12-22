@@ -42,8 +42,9 @@ export async function chatHarness(configuration: { model?: LanguageModel; direct
       if (prior?.text !== undefined && prior.text !== args.p_text) return { error: { code: '23514' }, data: null }
       if (prior?.status === 'completed') return { data: { replay: true, chunks: prior.chunks }, error: null }
       if (prior?.status === 'generating' || [...state.turns.values()].some(t => t.status !== 'completed' && t !== prior)) return { error: { code: '55P03' }, data: null }
+      if (prior?.attempts >= 3) return { error: { code: '23514' }, data: null }
       if (!prior) state.rows.push({ id: `user-${args.p_request_id}`, role: 'user', parts: [{ type: 'text', text: args.p_text }] })
-      state.turns.set(args.p_request_id, { request_id: args.p_request_id, text: args.p_text, status: 'generating', previous_request_id: args.p_safety_answer_prompt_request_id ?? state.previousRequest, previousRequest: args.p_safety_answer_prompt_request_id ?? state.previousRequest, safety_answer: args.p_safety_answer ?? null, safety_answer_risk_type: args.p_safety_answer_risk_type ?? null, safetyAnswer: args.p_safety_answer ?? null, safetyAnswerRiskType: args.p_safety_answer_risk_type ?? null, lexicalEvent: args.p_crisis })
+      state.turns.set(args.p_request_id, { request_id: args.p_request_id, text: args.p_text, status: 'generating', attempts: (prior?.attempts ?? 0) + 1, previous_request_id: args.p_safety_answer_prompt_request_id ?? state.previousRequest, previousRequest: args.p_safety_answer_prompt_request_id ?? state.previousRequest, safety_answer: args.p_safety_answer ?? null, safety_answer_risk_type: args.p_safety_answer_risk_type ?? null, safetyAnswer: args.p_safety_answer ?? null, safetyAnswerRiskType: args.p_safety_answer_risk_type ?? null, lexicalEvent: args.p_crisis })
       state.session.last_activity_at = new Date().toISOString()
       return { data: { replay: false, token: '11111111-1111-4111-8111-111111111111', urgent: state.urgentReply, userMessageId: `user-${args.p_request_id}` }, error: null }
     }
