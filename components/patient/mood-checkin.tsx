@@ -2,15 +2,24 @@
 
 import { useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { Annoyed, Frown, Laugh, Meh, Smile } from 'lucide-react'
-import { deleteTodayMoodCheckinAction, saveMoodCheckinAction, type CheckinResult } from '@/app/app/checkin-actions'
+import { deleteMoodCheckinAction, saveMoodCheckinAction, type CheckinResult } from '@/app/app/checkin-actions'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { brandCardClass, brandPrimaryButtonClass } from '@/components/brand/styles'
 import { UrgentHelpText } from '@/components/shared/urgent-help'
 import { MOODS, MOOD_FACTORS, moodLabel, type MoodCheckin, type MoodFactor } from '@/lib/shared/patient-checkins'
 
-const ICONS = [Frown, Annoyed, Meh, Smile, Laugh] as const
+/** La misma cara con la boca de más baja a más alta: la escala se lee de un vistazo. */
+const MOUTHS = ['M7.5 17 Q12 11.5 16.5 17', 'M8 16.5 Q12 13.5 16 16.5', 'M8 15.5 H16', 'M8 14.5 Q12 17.5 16 14.5', 'M7.5 14 Q12 19.5 16.5 14'] as const
+function MoodFace({ index }: { index: number }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9 9.5v.01M15 9.5v.01" strokeWidth={2.4} />
+      <path d={MOUTHS[index]} />
+    </svg>
+  )
+}
 
 /**
  * Registro diario opcional. Sin rachas, recordatorios ni texto libre: no debe
@@ -25,12 +34,12 @@ export function MoodCheckinCard({ today, historyLink = true }: { today: MoodChec
   const [pending, startTransition] = useTransition()
   const headingRef = useRef<HTMLDivElement>(null)
 
-  function run(action: () => Promise<CheckinResult>, onOk: () => void) {
+  function run(action: () => Promise<CheckinResult>, onOk: (date?: string) => void) {
     setError(null)
     startTransition(async () => {
       const result = await action().catch((): CheckinResult => ({ ok: false, error: 'No se ha podido guardar. Inténtalo de nuevo.' }))
       if (!result.ok) { setError(result.error); return }
-      onOk()
+      onOk(result.date)
       // El botón pulsado desaparece: el foco vuelve al título de la tarjeta.
       headingRef.current?.focus()
     })
@@ -52,14 +61,13 @@ export function MoodCheckinCard({ today, historyLink = true }: { today: MoodChec
               onSubmit={event => {
                 event.preventDefault()
                 if (mood === null || pending) return
-                run(() => saveMoodCheckinAction({ mood, factors }), () => { setSaved({ date: '', mood, factors }); setEditing(false) })
+                run(() => saveMoodCheckinAction({ mood, factors }), date => { setSaved({ date: date ?? '', mood, factors }); setEditing(false) })
               }}
             >
               <fieldset disabled={pending}>
                 <legend className="sr-only">Tu ánimo de hoy</legend>
                 <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                   {MOODS.map((item, index) => {
-                    const Icon = ICONS[index]
                     const selected = mood === item.value
                     return (
                       <label
@@ -69,7 +77,7 @@ export function MoodCheckinCard({ today, historyLink = true }: { today: MoodChec
                         }`}
                       >
                         <input type="radio" name="mood" value={item.value} checked={selected} onChange={() => setMood(item.value)} className="sr-only" />
-                        <Icon aria-hidden className="size-6" strokeWidth={1.75} />
+                        <MoodFace index={index} />
                         {item.label}
                       </label>
                     )
@@ -120,7 +128,7 @@ export function MoodCheckinCard({ today, historyLink = true }: { today: MoodChec
               </p>
               <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
                 <Button type="button" variant="ghost" disabled={pending} className="h-11 rounded-full px-4" onClick={() => setEditing(true)}>Cambiar</Button>
-                <Button type="button" variant="ghost" disabled={pending} className="h-11 rounded-full px-4" onClick={() => run(deleteTodayMoodCheckinAction, () => { setSaved(null); setMood(null); setFactors([]); setEditing(true) })}>Borrar</Button>
+                <Button type="button" variant="ghost" disabled={pending} className="h-11 rounded-full px-4" onClick={() => run(() => deleteMoodCheckinAction(saved.date), () => { setSaved(null); setMood(null); setFactors([]); setEditing(true) })}>Borrar</Button>
                 {historyLink && <Link href="/app/animo" className="inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary underline underline-offset-4">Ver cómo has estado</Link>}
               </div>
             </>

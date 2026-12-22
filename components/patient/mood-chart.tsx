@@ -1,11 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MOODS, addDays, factorLabel, formatDay, formatShortDay, moodLabel, type MoodCheckin } from '@/lib/shared/patient-checkins'
 
-const W = 640
 const H = 220
-const PAD = { top: 14, right: 14, bottom: 28, left: 68 }
+const PAD = { top: 14, right: 14, bottom: 28, left: 64 }
 const y = (mood: number) => PAD.top + ((5 - mood) / 4) * (H - PAD.top - PAD.bottom)
 
 /**
@@ -14,6 +13,16 @@ const y = (mood: number) => PAD.top + ((5 - mood) / 4) * (H - PAD.top - PAD.bott
  */
 export function MoodChart({ checkins, today, days }: { checkins: MoodCheckin[]; today: string; days: number }) {
   const [active, setActive] = useState<string | null>(null)
+  // El dibujo se ajusta al ancho real para que el texto no encoja en el móvil.
+  const [W, setWidth] = useState(640)
+  const figureRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const figure = figureRef.current
+    if (!figure || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => { if (entry.contentRect.width > 0) setWidth(Math.round(entry.contentRect.width)) })
+    observer.observe(figure)
+    return () => observer.disconnect()
+  }, [])
   const range = Array.from({ length: days }, (_, index) => addDays(today, index - days + 1))
   const step = (W - PAD.left - PAD.right) / (days - 1)
   const x = (day: string) => PAD.left + range.indexOf(day) * step
@@ -22,7 +31,7 @@ export function MoodChart({ checkins, today, days }: { checkins: MoodCheckin[]; 
   const current = points.find(item => item.date === active) ?? points.at(-1)
 
   return (
-    <figure>
+    <figure ref={figureRef}>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Tu ánimo en los últimos ${days} días. Los valores están en la lista de abajo.`} onPointerLeave={() => setActive(null)}>
         {MOODS.map(item => (
           <g key={item.value}>
@@ -47,7 +56,7 @@ export function MoodChart({ checkins, today, days }: { checkins: MoodCheckin[]; 
       </svg>
       {current && (
         <figcaption className="mt-2 text-sm text-stone-700">
-          <span className="first-letter:uppercase">{formatDay(current.date)}</span>: <strong className="font-semibold">{moodLabel(current.mood)}</strong>
+          <span className="inline-block first-letter:uppercase">{formatDay(current.date)}</span>: <strong className="font-semibold">{moodLabel(current.mood)}</strong>
           {current.factors.length > 0 && ` · ${current.factors.map(factorLabel).join(', ')}`}
         </figcaption>
       )}

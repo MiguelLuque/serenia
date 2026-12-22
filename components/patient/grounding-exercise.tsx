@@ -20,7 +20,7 @@ export function GroundingExercise() {
   if (step === null) {
     return (
       <Button type="button" variant="outline" className="h-11 rounded-full border-stone-300 bg-white px-5" onClick={() => setStep(0)}>
-        Volver al presente
+        Cinco sentidos
       </Button>
     )
   }

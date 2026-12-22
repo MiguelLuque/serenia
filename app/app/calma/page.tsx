@@ -13,7 +13,7 @@ export default function CalmaPage() {
       <PageHeader
         eyebrow="Entre sesiones"
         title="Un momento de calma"
-        description="Dos ejercicios breves para cuando quieras bajar el ritmo. No se guarda nada. Si alguno te incomoda, para cuando quieras."
+        description="Dos ejercicios breves para cuando quieras bajar el ritmo. No se guarda nada. Si alguno te incomoda, déjalo."
       />
       <div className="grid gap-4 md:grid-cols-2">
         <Card className={brandCardClass}>
@@ -25,7 +25,7 @@ export default function CalmaPage() {
         </Card>
         <Card className={brandCardClass}>
           <CardHeader>
-            <CardTitle>Atención a los sentidos</CardTitle>
+            <CardTitle>Cinco sentidos</CardTitle>
             <CardDescription>Cinco pasos para llevar la atención a lo que tienes alrededor.</CardDescription>
           </CardHeader>
           <CardContent className="flex min-h-40 items-center justify-center text-center"><GroundingExercise /></CardContent>

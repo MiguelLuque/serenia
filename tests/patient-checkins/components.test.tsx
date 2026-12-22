@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const actions = vi.hoisted(() => ({ save: vi.fn(), remove: vi.fn(), task: vi.fn() }))
-vi.mock('@/app/app/checkin-actions', () => ({ saveMoodCheckinAction: actions.save, deleteTodayMoodCheckinAction: actions.remove, setTaskReportAction: actions.task }))
+vi.mock('@/app/app/checkin-actions', () => ({ saveMoodCheckinAction: actions.save, deleteMoodCheckinAction: actions.remove, setTaskReportAction: actions.task }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 import { MoodCheckinCard } from '@/components/patient/mood-checkin'
 import { MoodChart } from '@/components/patient/mood-chart'
@@ -33,6 +33,12 @@ it('a low mood shows immediate-help contacts as soon as it is chosen, and after 
   cleanup()
   render(<MoodCheckinCard today={{ date: '2026-12-22', mood: 2, factors: [] }} />)
   expect(screen.getByRole('link', { name: /024/ })).toBeTruthy()
+})
+it('deletes the day on screen, not whatever day it is now', async () => {
+  render(<MoodCheckinCard today={{ date: '2026-12-21', mood: 1, factors: [] }} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+  await screen.findByRole('button', { name: 'Guardar' })
+  expect(actions.remove).toHaveBeenCalledWith('2026-12-21')
 })
 it('keeps the choice and says so when saving fails', async () => {
   actions.save.mockResolvedValue({ ok: false, error: 'No se ha podido guardar. Inténtalo de nuevo.' })
@@ -65,11 +71,11 @@ it('an agreement report can be set, withdrawn, and is reverted if it was not sav
 })
 it('grounding only starts when asked, can be stopped, and ends', () => {
   render(<GroundingExercise />)
-  fireEvent.click(screen.getByRole('button', { name: 'Volver al presente' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cinco sentidos' }))
   expect(screen.getByText('Paso 1 de 5')).toBeTruthy()
   for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
-  expect(screen.getByRole('button', { name: 'Volver al presente' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Cinco sentidos' })).toBeTruthy()
 })
 
 const items = Array.from({ length: 7 }, (_, i) => ({ id: String(i), order_index: i + 1, prompt: `Pregunta ${i + 1}`, options_json: [{ value: 1, label: 'Sí' }, { value: 0, label: 'No' }] }))

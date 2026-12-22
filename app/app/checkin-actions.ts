@@ -1,10 +1,11 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { createAuthenticatedClient } from '@/lib/server/supabase/server'
 import { MoodCheckinInputSchema, TaskReportInputSchema, madridDay } from '@/lib/shared/patient-checkins'
 
-export type CheckinResult = { ok: true } | { ok: false; error: string }
+export type CheckinResult = { ok: true; date?: string } | { ok: false; error: string }
 const unavailable: CheckinResult = { ok: false, error: 'No se ha podido guardar. Inténtalo de nuevo.' }
 
 async function readyPatient() {
@@ -27,25 +28,29 @@ export async function saveMoodCheckinAction(input: unknown): Promise<CheckinResu
   try {
     const patient = await readyPatient()
     if (!patient) return unavailable
+    const date = madridDay()
     const { error } = await patient.client.from('patient_mood_checkins').upsert({
       user_id: patient.userId,
-      checkin_date: madridDay(),
+      checkin_date: date,
       mood: parsed.data.mood,
       factors: [...new Set(parsed.data.factors)],
     }, { onConflict: 'user_id,checkin_date' })
     if (error) return unavailable
     refresh()
-    return { ok: true }
+    return { ok: true, date }
   } catch { return unavailable }
 }
 
-export async function deleteTodayMoodCheckinAction(): Promise<CheckinResult> {
+/** Borra el día que la persona está viendo, aunque ya haya pasado la medianoche. */
+export async function deleteMoodCheckinAction(date: unknown): Promise<CheckinResult> {
+  const parsed = z.iso.date().safeParse(date)
+  if (!parsed.success) return unavailable
   try {
     const patient = await readyPatient()
     if (!patient) return unavailable
-    const { error } = await patient.client.from('patient_mood_checkins').delete()
-      .eq('user_id', patient.userId).eq('checkin_date', madridDay())
-    if (error) return unavailable
+    const { data, error } = await patient.client.from('patient_mood_checkins').delete()
+      .eq('user_id', patient.userId).eq('checkin_date', parsed.data).select('id')
+    if (error || !data?.length) return unavailable
     refresh()
     return { ok: true }
   } catch { return unavailable }

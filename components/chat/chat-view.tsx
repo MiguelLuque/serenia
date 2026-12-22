@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { Leaf } from 'lucide-react'
 import { useChat } from '@ai-sdk/react'
 import { latestSafetyPromptRequestId } from '@/lib/shared/chat/safety-prompt'
 import { DefaultChatTransport, type UIMessage } from 'ai'
@@ -792,9 +793,10 @@ export function ChatView({
               aria-expanded={calmOpen}
               aria-controls={calmOpen ? 'calm-panel' : undefined}
               onClick={() => setCalmOpen(open => !open)}
-              className="min-h-9 rounded-full px-3 text-sm font-medium text-teal-800 transition-colors hover:bg-teal-50"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-medium text-teal-800 transition-colors hover:bg-teal-50 sm:px-3"
             >
-              Calma
+              <Leaf aria-hidden className="size-4" />
+              <span className="sr-only sm:not-sr-only">Calma</span>
             </button>
           )}
           {!isClosed && (
@@ -828,8 +830,9 @@ export function ChatView({
           </div>
         </div>
       )}
+      {/* Si falta altura ceden el panel y la lista, nunca la franja de ayuda inmediata. */}
       {calmOpen && !isClosed && messages.length > 0 && (
-        <div id="calm-panel" role="group" aria-labelledby="calm-title" className="max-h-[45dvh] shrink-0 space-y-3 overflow-y-auto rounded-2xl border border-stone-200/80 bg-white p-4 text-center">
+        <div id="calm-panel" role="group" aria-labelledby="calm-title" className="max-h-[45dvh] min-h-0 shrink space-y-3 overflow-y-auto rounded-2xl border border-stone-200/80 bg-white p-4 text-center">
           <p id="calm-title" className="text-sm text-stone-700">Un momento de calma. La conversación sigue aquí y el tiempo de la sesión continúa.</p>
           <div className="flex flex-wrap items-start justify-center gap-3">
             <BreathingExercise />
@@ -841,7 +844,7 @@ export function ChatView({
       {closeNotice && <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-stone-800">{closeNotice}</p>}
       {retrying && <p role="status" className="rounded-xl bg-muted px-3 py-2 text-sm text-stone-800">Volviendo a enviar tu mensaje. Puedes seguir escribiendo mientras esperamos.</p>}
 
-      <div ref={listRef} className="min-h-28 flex-1 space-y-3 overflow-y-auto px-1 py-2">
+      <div ref={listRef} className={`${calmOpen && !isClosed ? 'min-h-0' : 'min-h-28'} flex-1 space-y-3 overflow-y-auto px-1 py-2`}>
         {messages.length === 0 ? (
           <div className="flex min-h-full flex-col items-center justify-center gap-5 px-4 text-center">
             <BrandOrb className="size-14" />
@@ -929,7 +932,7 @@ export function ChatView({
             <div className="mt-3 space-y-1.5 text-left text-sm leading-relaxed text-stone-700">
               <p className="font-medium text-stone-900">Qué pasa ahora</p>
               <p>Tu profesional podrá revisar esta sesión. No hay un plazo de revisión garantizado.</p>
-              <p>Si autoriza un resumen o confirma acuerdos, los verás en el inicio y en <Link href="/app/sesiones" className="font-medium text-primary underline underline-offset-4">tus sesiones</Link>.</p>
+              <p>Si autoriza un resumen, lo verás en el inicio y en <Link href="/app/sesiones" className="font-medium text-primary underline underline-offset-4">tus sesiones</Link>. Los acuerdos que confirme aparecerán en el inicio.</p>
               <p>Si quieres parar un momento antes de seguir, tienes dos ejercicios breves en <Link href="/app/calma" className="font-medium text-primary underline underline-offset-4">Un momento de calma</Link>.</p>
             </div>
           )}
