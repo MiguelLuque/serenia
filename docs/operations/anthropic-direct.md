@@ -44,7 +44,7 @@ Rama `codex/anthropic-direct`, base `a72b491`. Documento nuevo para no tocar `do
 | `tests/profile/extractor.test.ts` | Haiku con JSON nativo y texto literal. Cita no literal, hecho del hermano reformulado como propio, corrección a objetivo desconocido, JSON inválido, rechazo, truncamiento, HTTP y timeout: nada se convierte en memoria |
 | `tests/workflows/generate-assessment.test.ts`, `tests/assessments/generator.test.ts` | Sonnet en las dos rutas con el mismo esquema. Un borrador `draft_ai` con cuestionarios tomados de la base. Rechazo, truncamiento, JSON o esquema inválido, 401/429/500 y timeout dejan `requires_manual_review` sin publicar ni duplicar. Registros sin clave ni transcripción |
 
-**Hallazgo previo (sin cambios).** En `a72b491` una respuesta vacía del modelo solo trae una parte `step-start`, pasa la comprobación `parts.length` y se guarda como mensaje del asistente sin texto. Pasa igual con OpenAI y con Anthropic. La prueba documenta la paridad. Corregirlo cambia el comportamiento de OpenAI y requiere decisión aparte.
+**Respuestas incompletas (corregido el 2026-12-22).** Una respuesta sin texto visible, o cortada por el límite de tokens o por un filtro del proveedor, marca el turno como fallido y se puede reintentar. Antes se guardaba como completada con cualquier proveedor. Una herramienta de un solo paso sin texto sigue siendo válida. El prompt de sistema tampoco cambia entre los pasos de un turno: el aviso de tiempo se calcula una vez.
 
 ## 4. Comparación reproducible sin gasto
 

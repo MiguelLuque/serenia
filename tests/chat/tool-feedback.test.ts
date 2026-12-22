@@ -6,7 +6,7 @@ import { chatHarness } from '@/tests/helpers/chat-harness'
 afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers() })
 
 const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 5, text: 5, reasoning: undefined } }
-function stream(parts: LanguageModelV3StreamPart[], reason: 'stop' | 'tool-calls', reportedTokens: number | null = 5): LanguageModelV3StreamResult {
+function stream(parts: LanguageModelV3StreamPart[], reason: 'stop' | 'tool-calls' | 'length' | 'content-filter', reportedTokens: number | null = 5): LanguageModelV3StreamResult {
   return { stream: new ReadableStream({ start(controller) {
     for (const part of parts) controller.enqueue(part)
     controller.enqueue({ type: 'finish', finishReason: { unified: reason, raw: undefined }, usage: { ...usage, outputTokens: { ...usage.outputTokens, total: reportedTokens ?? undefined } } })
@@ -50,6 +50,20 @@ it('uses a single generation for a normal reply without tools', async () => {
   const h = await chatHarness({ model })
   expect((await h.post()).status).toBe(200)
   expect(model.doStreamCalls).toHaveLength(1)
+})
+
+it.each(['length', 'content-filter'] as const)('never stores a reply that ended by %s, with any provider', async reason => {
+  const model = new MockLanguageModelV3({ doStream: [stream([{ type: 'text-start', id: 'reply' }, { type: 'text-delta', id: 'reply', delta: 'Puedes llamar al' }, { type: 'text-end', id: 'reply' }], reason)] })
+  const h = await chatHarness({ model })
+  expect((await h.post()).status).toBe(503)
+  expect(h.state.rows.filter(row => row.role === 'assistant')).toHaveLength(0)
+})
+
+it('keeps a single-step tool proposal that arrives without text', async () => {
+  const model = new MockLanguageModelV3({ doStream: [stream([call('propose_questionnaire', questionnaire)], 'tool-calls')] })
+  const h = await chatHarness({ model })
+  expect((await h.post('Hagamos el cuestionario')).status).toBe(200)
+  expect(h.state.questionnaireCreations).toHaveLength(1)
 })
 
 it('uses the real SDK expiry error path without starting a late follow-up', async () => {

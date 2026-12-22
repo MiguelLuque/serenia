@@ -98,20 +98,40 @@ describe('chat route through direct Anthropic', () => {
     expect(h.state.turns.get('turn-1').status).toBe('failed')
     expect(h.state.rows.filter(row => row.role === 'assistant')).toHaveLength(0)
   })
-  it('matches the existing OpenAI handling of an empty reply (pre-existing gap, documented)', async () => {
-    // Baseline a72b491: an empty reply carries only a step-start part, passes
-    // the parts.length guard and is stored without visible text on both
-    // adapters. Recorded in docs/operations/anthropic-direct.md; not changed
-    // here because the brief keeps the OpenAI and Gateway behaviour intact.
+  it.each([
+    ['an empty reply', () => anthropicStream([])],
+    ['only thinking when the limit is reached', () => anthropicStream([{ type: 'thinking', signature: 'sig' }], { stopReason: 'max_tokens' })],
+    ['text cut by the token limit', () => anthropicStream([{ type: 'text', fragments: ['Puedes llamar al'] }], { stopReason: 'max_tokens' })],
+    ['text cut by a refusal', () => anthropicStream([{ type: 'text', fragments: ['Lo que cuentas'] }], { stopReason: 'refusal' })],
+    ['a refusal without text', () => anthropicStream([], { stopReason: 'refusal' })],
+  ])('fails the turn and lets the same message be retried after %s', async (_label, respond) => {
     directAnthropic()
-    const recorder = recordAnthropic([anthropicStream([])])
+    const recorder = recordAnthropic([respond, anthropicStream([{ type: 'text', fragments: ['Gracias por contármelo.'] }])])
     vi.stubGlobal('fetch', strictFetch(recorder))
     const h = await chatHarness({ directModel: haiku })
-    expect((await h.post('Hola')).status).toBe(200)
-    const assistant = h.state.rows.filter(row => row.role === 'assistant')
-    expect(assistant).toHaveLength(1)
-    expect(assistant[0].parts.filter((part: { type: string; text?: string }) => part.type === 'text' && part.text)).toEqual([])
-    expect(recorder.requests).toHaveLength(1)
+    expect((await h.post('Hola')).status).toBe(503)
+    expect(h.state.turns.get('turn-1').status).toBe('failed')
+    expect(h.state.rows.filter(row => row.role === 'assistant')).toHaveLength(0)
+    const retry = await h.post('Hola')
+    expect(retry.status).toBe(200)
+    expect(await retry.text()).toContain('Gracias por contármelo.')
+    expect(h.state.rows.filter(row => row.role === 'assistant')).toHaveLength(1)
+  })
+  it('sends the same system prompt in both steps when the minute changes in between', async () => {
+    directAnthropic(true)
+    const recorder = recordAnthropic([
+      anthropicStream([{ type: 'thinking', signature: 'sig-tool' }, { type: 'tool_use', id: 'toolu_fictional', name: 'propose_questionnaire', input: { code: 'PHQ9', reason: 'Comprender cómo afecta el ánimo actualmente.' } }]),
+      anthropicStream([{ type: 'text', fragments: ['Seguimos hablando.'] }]),
+    ])
+    const h = await chatHarness({ directModel: haiku })
+    const realNow = Date.now
+    let offset = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + offset)
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => { const response = await strictFetch(recorder)(url, init); offset = 61_000; return response })
+    expect((await h.post('Sí, acepto ese cuestionario.')).status).toBe(200)
+    const [step0, step1] = recorder.requests.map(request => request.body)
+    expect(JSON.stringify(step0.system)).toContain('[TIEMPO DE SESIÓN]')
+    expect(step1.system).toEqual(step0.system)
   })
   it('fails closed before any request when the Anthropic key is absent', async () => {
     directAnthropic()

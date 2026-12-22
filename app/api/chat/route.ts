@@ -209,7 +209,7 @@ export async function POST(req: Request) {
       systemPrompt = buildChatSystemPrompt(promptPieces)
       checkContextBudget([systemPrompt, ...messages])
     }
-    return { messages, systemPrompt, timeNotice }
+    return { messages, systemPrompt }
   }
   let awaitingGeneration = false
   let generationTimeExpired = false
@@ -249,12 +249,14 @@ export async function POST(req: Request) {
       throw error
     }
     if (isSessionExpired(session)) return await finishStaticReply('time_limit')
-    const { messages, systemPrompt, timeNotice } = context
+    const { messages, systemPrompt } = context
     const patientCodes = listPatientCodes()
     let proposal: string | null = null
     let modelStep = 0
     let toolContinuationRequired = false
     let validToolContinuation = false
+    let replyCutOff = false
+    let lastStepCalledTools = false
     let actionQueue: Promise<unknown> = Promise.resolve()
     const runToolAction = <T,>(action: () => Promise<T>) => {
       if (!pilot) return action()
@@ -289,11 +291,11 @@ export async function POST(req: Request) {
       stopWhen: stepCountIs(pilot ? 2 : 1),
       prepareStep: ({ stepNumber, messages: stepMessages, steps }) => {
         if (isSessionExpired(session)) { generationTimeExpired = true; throw new Error('session_time_limit') }
-        const system = systemPrompt.replace(timeNotice, buildSessionTimeNotice(session.opened_at))
-        checkContextBudget([system, ...stepMessages])
-        if (!pilot) return { system }
-        modelStep = stepNumber
+        // The system prompt stays byte-identical for the whole turn: Anthropic
+        // binds each thinking block to it and can reject a changed one.
         checkContextBudget([systemPrompt, ...stepMessages])
+        if (!pilot) return {}
+        modelStep = stepNumber
         if (stepNumber > 0) {
           let remaining = policy.maxOutputTokens
           for (const step of steps) {
@@ -302,11 +304,13 @@ export async function POST(req: Request) {
             remaining -= used
           }
           if (remaining <= 0) throw new Error('response_limit')
-          return { system, toolChoice: 'none', ...followUpTools, maxOutputTokens: remaining }
+          return { toolChoice: 'none', ...followUpTools, maxOutputTokens: remaining }
         }
-        return { system }
+        return {}
       },
       onStepFinish: step => {
+        replyCutOff = step.finishReason === 'length' || step.finishReason === 'content-filter'
+        lastStepCalledTools = step.toolCalls.length > 0
         if (!pilot) return
         if (step.stepNumber === 0) toolContinuationRequired = step.toolCalls.length > 0
         else validToolContinuation = step.toolCalls.length === 0 && step.text.trim().length > 0
@@ -351,6 +355,11 @@ export async function POST(req: Request) {
       if (JSON.stringify(chunks).length > 100_000) { await reader.cancel(); throw new Error('response_limit') }
     }
     if (!responseMessage?.parts.length || (toolContinuationRequired && !validToolContinuation)) throw new Error('empty_response')
+    // A reply cut by the token limit or a provider filter, or one without
+    // visible text, is a failed turn the person can retry, never a stored answer.
+    // A single-step tool call may legitimately arrive without text.
+    if (replyCutOff) throw new Error('incomplete_response')
+    if (!lastStepCalledTools && !responseMessage.parts.some(part => part.type === 'text' && part.text.trim())) throw new Error('empty_response')
     const expiredOnCompletion = isSessionExpired(session)
     if (!closeReason && expiredOnCompletion) { closeReason = 'time_limit'; proposal = null }
     if (closureClarification && !closeReason) {
