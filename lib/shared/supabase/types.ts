@@ -305,6 +305,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"patient_mood_checkins": {
+                  Row: {
+                    "checkin_date": string,"created_at": string,"factors": (string)[],"id": string,"mood": number,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checkin_date": string,"created_at"?: string,"factors"?: (string)[],"id"?: string,"mood": number,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "checkin_date"?: string,"created_at"?: string,"factors"?: (string)[],"id"?: string,"mood"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"patient_task_reports": {
+                  Row: {
+                    "created_at": string,"status": string,"task_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"status": string,"task_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"status"?: string,"task_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "patient_task_reports_owner"
+      columns: ["task_id","user_id"]
+isOneToOne: false
+      referencedRelation: "patient_tasks"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
                 },"patient_tasks": {
                   Row: {
                     "acordada_en_assessment_id": string,"acordada_en_session_id": string,"closed_at": string | null,"closed_by_assessment_id": string | null,"created_at": string,"descripcion": string,"estado": Database["public"]['Enums']["patient_task_status"],"id": string,"nota": string | null,"source_task_index": number | null,"updated_at": string,"user_id": string
@@ -548,6 +582,26 @@ isOneToOne: false
       columns: ["instance_id"]
 isOneToOne: true
       referencedRelation: "questionnaire_instances"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"risk_event_reviews": {
+                  Row: {
+                    "action": string,"created_at": string,"id": string,"note": string,"reviewed_by": string | null,"risk_event_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"created_at"?: string,"id"?: string,"note": string,"reviewed_by"?: string | null,"risk_event_id": string
+                  }
+                  Update: {
+                    "action"?: string,"created_at"?: string,"id"?: string,"note"?: string,"reviewed_by"?: string | null,"risk_event_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "risk_event_reviews_risk_event_id_fkey"
+      columns: ["risk_event_id"]
+isOneToOne: false
+      referencedRelation: "risk_events"
       referencedColumns: ["id"]
     }
                   ]
@@ -924,6 +978,9 @@ isOneToOne: false
                            },
 "review_profile_observation":
 { Args: { "p_action": string,"p_expected_updated_at": string,"p_observation_id": string }; Returns: undefined
+                           },
+"review_risk_event":
+{ Args: { "p_action": string,"p_event_id": string,"p_note": string }; Returns: undefined
                            },
 "set_profile_enabled":
 { Args: { "p_enabled": boolean }; Returns: undefined

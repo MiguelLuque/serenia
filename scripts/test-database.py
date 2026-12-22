@@ -457,6 +457,9 @@ try:
     if results[0] != results[1]:
         raise RuntimeError('Concurrent retry returned different revision IDs')
     print('PASS concurrent confirm/modify and duplicate modify retry')
+    if not historical_baseline:
+        query((ROOT / 'supabase/tests/patient-checkins.sql').read_text())
+        print('PASS patient mood check-ins and agreement reports: own-only writes, clinician read, erasure')
     query((ROOT / 'supabase/tests/chat-questionnaire-recovery.sql').read_text())
     print('PASS atomic questionnaire validation/retry/rollback, CSSRS priority, chat consent/leases and durable recovery')
     if not historical_baseline:
@@ -656,6 +659,8 @@ try:
         raise RuntimeError('Opt-out race persisted observations')
     query(f"delete from auth.users where id in ('{pu}','{pv}');")
     print('PASS profile concurrent claims/start/replay/reviews, sibling correction winner, independent owners and opt-out fencing')
+    query((ROOT / 'supabase/tests/risk-event-reviews.sql').read_text())
+    print('PASS risk signal review: clinician only, no open session, private note, reopen and inbox priority')
     query((ROOT / 'supabase/tests/read-policy-equivalence.sql').read_text())
     print('PASS baseline/new read rowsets across owner, foreign, clinician, anon and inherited authenticated role')
 finally:

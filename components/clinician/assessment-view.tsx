@@ -6,7 +6,10 @@ import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import type { SessionDetail } from '@/lib/server/clinician/session-detail'
 import { assessmentStatusLabel, PROTOCOL_COVERAGE_LABEL } from '@/lib/shared/clinician/assessment-labels'
+import { formatDateTime } from '@/lib/shared/clinician/format'
 import { bandLabel, flagLabel, questionnaireShortLabel } from '@/lib/shared/questionnaires/labels'
+import type { AnsweredQuestionnaire } from '@/lib/server/clinician/questionnaire-answers'
+import { QuestionnaireAnswers } from '@/components/clinician/questionnaire-answers'
 import { AssessmentEditor } from '@/components/clinician/assessment-editor'
 import {
   markReviewedAction,
@@ -67,23 +70,13 @@ const CLOSURE_LABELS: Record<string, string> = {
   crisis_detected: 'Crisis detectada',
 }
 
-function formatDateTime(iso: string | null): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('es-ES', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleString('es-ES', {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Europe/Madrid',
   })
 }
 
@@ -102,7 +95,11 @@ function BulletList({ items }: { items: readonly string[] }) {
   )
 }
 
-export function AssessmentView({ detail }: { detail: SessionDetail }) {
+export function AssessmentView({ detail, questionnaireAnswers = [] }: {
+  detail: SessionDetail
+  /** Null when they could not be read. */
+  questionnaireAnswers?: AnsweredQuestionnaire[] | null
+}) {
   const { session, patient, assessment, messages } = detail
   const closureLabel = session.closureReason
     ? CLOSURE_LABELS[session.closureReason] ?? session.closureReason
@@ -146,6 +143,9 @@ export function AssessmentView({ detail }: { detail: SessionDetail }) {
                 ) : null}
                 {closureLabel ? <> · {closureLabel}</> : null}
               </CardDescription>
+              <Link href={`/app/clinica/paciente/${session.userId}`} className="mt-2 inline-block rounded-sm text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                Ver ficha del paciente
+              </Link>
             </div>
             {assessment ? (
               <Badge
@@ -193,6 +193,8 @@ export function AssessmentView({ detail }: { detail: SessionDetail }) {
           </CardHeader>
         </Card>
       )}
+
+      <QuestionnaireAnswers questionnaires={questionnaireAnswers} />
 
       {/* Transcripción */}
       <Card>
