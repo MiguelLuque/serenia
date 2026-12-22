@@ -60,7 +60,8 @@ it('exige una nota y muestra el error sin perder lo escrito', async () => {
   fireEvent.click(save())
   expect((await screen.findByRole('alert')).textContent).toContain('Recarga la página')
   expect((screen.getByLabelText('Qué has valorado') as HTMLTextAreaElement).value).toContain('Hablado')
-  fireEvent.click(save())
+  // El error puede pintarse antes de que el botón deje de decir «Guardando…».
+  fireEvent.click(await screen.findByRole('button', { name: 'Guardar revisión' }))
   await waitFor(() => expect(screen.queryByLabelText('Qué has valorado')).toBeNull())
   expect(state.rpc).toHaveBeenLastCalledWith('review_risk_event', { p_event_id: ids.eventId, p_action: 'acknowledged', p_note: 'Hablado por teléfono' })
 })
