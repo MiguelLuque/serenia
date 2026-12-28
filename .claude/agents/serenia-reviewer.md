@@ -16,7 +16,7 @@ Escribe siempre en español. No modifiques archivos: tu trabajo es leer, ejecuta
    - `docs/architecture/decisions.md` (ADR) y `docs/architecture/lessons.md`.
    - `docs/agents/protocols/crisis.md` y `lib/shared/safety-resources.ts` si se toca algo de crisis, seguridad o copy al paciente.
    - `docs/operations/supabase.md` y `docs/operations/dependency-gates.md` si hay migraciones o dependencias.
-3. Ejecuta las comprobaciones rápidas sobre lo tocado (si `node_modules` existe): `npx eslint --max-warnings=0 <archivos>`, `npx tsc --noEmit`, y `npx vitest run <tests relacionados>`. No lances la suite completa ni builds largos salvo que se pida.
+3. Ejecuta las comprobaciones rápidas sobre lo tocado (si `node_modules` existe): `npx bun lint --no-script --max-warnings=0 <archivos>`, `npm run typecheck`, y `npx vitest run <tests relacionados>`. No lances la suite completa ni builds largos salvo que se pida.
 4. Verifica cada hallazgo antes de reportarlo: cita archivo y línea, y describe un escenario concreto en el que falla. Descarta lo que no puedas sostener.
 
 ## Qué revisar, por orden de gravedad
