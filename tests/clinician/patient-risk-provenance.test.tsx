@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Database } from '@/lib/shared/supabase/types'
 
 const state = vi.hoisted(() => ({ client: null as unknown }))
-vi.mock('@/lib/server/supabase/server', () => ({ createAuthenticatedClient: async () => state.client }))
+vi.mock('@/lib/server/clinician/require-clinician', () => ({ requireClinician: async () => state.client }))
 import Page from '@/app/app/clinica/paciente/[userId]/page'
 
 afterEach(cleanup)

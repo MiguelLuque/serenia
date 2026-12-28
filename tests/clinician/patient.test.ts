@@ -79,6 +79,7 @@ function makeSupabase(fixture: Fixture) {
       return chain
     })
     chain.limit = vi.fn(() => chain)
+    chain.gte = vi.fn(() => chain)
     chain.maybeSingle = vi.fn(() =>
       resolver().then((r) => ({
         data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data,

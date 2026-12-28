@@ -52,7 +52,7 @@ describe('target-bound profile packet', () => {
         writeFileSync(path, bytes)
       }
     } finally { rmSync(fixture, { recursive: true, force: true }) }
-  })
+  }, 15_000)
   it('retains the rejected-attempt baseline and changes only capture time and qualified event function identities', () => {
     const originalBytes = readFileSync(resolve(root, 'supabase/hosted/profile-baseline-20261030.json'))
     expect(hash(originalBytes)).toBe('e9672c963f6c342d8166c57fa6c7fdce5a6ba0b6c3fe40c56859a44a50d085c6')

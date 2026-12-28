@@ -4,6 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/shared/supabase/types'
 import type { AssessmentStatus } from '@/lib/shared/clinician/assessment-labels'
 import { LONGITUDINAL_CODES } from '@/lib/shared/questionnaires/registry'
+import { protocolProgress, type ProtocolProgress } from '@/lib/shared/clinician/protocol-progress'
+import { optionalRead, type OptionalRead } from './optional-read'
+import { getPatientReported, type MoodHistory, type TaskReport } from './patient-reported'
 
 type RiskSeverity = Database['public']['Enums']['risk_severity']
 type RiskType = Database['public']['Enums']['risk_type']
@@ -29,7 +32,12 @@ export type PatientRiskEvent = {
   sessionId: string | null
   createdAt: string
   provenance: 'automatic_lexical' | 'questionnaire' | 'manual_review' | 'unknown'
+  acknowledged: boolean
+  /** Private clinician decisions, newest first. */
+  reviews: RiskReview[]
 }
+
+export type RiskReview = { action: 'acknowledged' | 'reopened'; note: string; createdAt: string }
 
 export type PatientSession = {
   id: string
@@ -46,6 +54,7 @@ export type OpenTask = {
   estado: Extract<PatientTaskStatus, 'pendiente' | 'parcial'>
   acordadaEnSessionId: string
   updatedAt: string
+  patientReport: TaskReport | null
 }
 
 export type PatientDetail = {
@@ -54,6 +63,13 @@ export type PatientDetail = {
   riskEvents: PatientRiskEvent[]
   sessions: PatientSession[]
   openTasks: OpenTask[]
+  protocol: ProtocolProgress
+  mood: MoodHistory
+  taskReportsFailed: boolean
+  /** `missing` until the review migration is applied; hides the control. */
+  riskReviewState: OptionalRead<unknown>['state']
+  /** Signals are not lowered while the patient is talking to Serenia. */
+  hasOpenSession: boolean
 }
 
 /**
@@ -68,7 +84,7 @@ export async function getPatientDetail(
   supabase: SupabaseClient<Database>,
   userId: string
 ): Promise<PatientDetail> {
-  const [profileRes, instancesRes, riskRes, sessionsRes, tasksRes] =
+  const [profileRes, instancesRes, riskRes, sessionsRes, tasksRes, reported, reviewRows] =
     await Promise.all([
       supabase
         .from('user_profiles')
@@ -90,12 +106,12 @@ export async function getPatientDetail(
         .order('scored_at', { ascending: false }),
       supabase
         .from('risk_events')
-        .select('id, risk_type, severity, session_id, created_at, source_type, signal:payload_json->>signal')
+        .select('id, risk_type, severity, session_id, created_at, status, source_type, signal:payload_json->>signal')
         .eq('user_id', userId)
         .order('created_at', { ascending: false }),
       supabase
         .from('clinical_sessions')
-        .select('id, opened_at, closed_at, closure_reason')
+        .select('id, status, opened_at, closed_at, closure_reason')
         .eq('user_id', userId)
         .order('opened_at', { ascending: false }),
       supabase
@@ -106,6 +122,12 @@ export async function getPatientDetail(
         .eq('user_id', userId)
         .in('estado', ['pendiente', 'parcial'])
         .order('updated_at', { ascending: false }),
+      getPatientReported(supabase, userId),
+      optionalRead('risk event reviews', supabase
+        .from('risk_event_reviews')
+        .select('risk_event_id, action, note, created_at, risk_events!inner(user_id)')
+        .eq('risk_events.user_id', userId)
+        .order('created_at', { ascending: false })),
     ])
 
   if (profileRes.error) throw profileRes.error
@@ -142,6 +164,16 @@ export async function getPatientDetail(
     ]
   })
 
+  const sessionRows = sessionsRes.data ?? []
+  const hasOpenSession = sessionRows.some(s => s.status !== 'closed')
+  const reviewsByEvent = new Map<string, RiskReview[]>()
+  for (const review of reviewRows.rows) {
+    if (review.action !== 'acknowledged' && review.action !== 'reopened') continue
+    const list = reviewsByEvent.get(review.risk_event_id) ?? []
+    list.push({ action: review.action, note: review.note, createdAt: review.created_at })
+    reviewsByEvent.set(review.risk_event_id, list)
+  }
+
   const riskEvents: PatientRiskEvent[] = (riskRes.data ?? []).map((r) => ({
     id: r.id,
     riskType: r.risk_type,
@@ -155,9 +187,10 @@ export async function getPatientDetail(
         : r.source_type === 'manual_review'
           ? 'manual_review'
           : 'unknown',
+    acknowledged: r.status === 'acknowledged',
+    reviews: reviewsByEvent.get(r.id) ?? [],
   }))
 
-  const sessionRows = sessionsRes.data ?? []
   const sessionIds = sessionRows.map((s) => s.id)
 
   let assessmentBySession = new Map<string, AssessmentStatus>()
@@ -206,7 +239,12 @@ export async function getPatientDetail(
       estado: t.estado,
       acordadaEnSessionId: t.acordada_en_session_id,
       updatedAt: t.updated_at,
+      patientReport: reported.taskReports.get(t.id) ?? null,
     }))
+
+  const closedDates = sessionRows
+    .flatMap(s => (s.status === 'closed' && s.closed_at ? [s.closed_at] : []))
+    .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
 
   return {
     profile,
@@ -214,5 +252,14 @@ export async function getPatientDetail(
     riskEvents,
     sessions,
     openTasks,
+    protocol: protocolProgress({
+      closedCount: closedDates.length,
+      lastClosedAt: closedDates.at(-1) ?? null,
+      hasOpenSession,
+    }),
+    mood: reported.mood,
+    taskReportsFailed: reported.taskReportsFailed,
+    riskReviewState: reviewRows.state,
+    hasOpenSession,
   }
 }

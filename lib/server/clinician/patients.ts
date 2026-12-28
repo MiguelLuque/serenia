@@ -1,90 +1,62 @@
-import { patientDisplayName } from '@/lib/shared/clinician/display-name'
+import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/shared/supabase/types'
+import type { PatientRiskState } from '@/lib/server/risk-rules'
+import { isPendingReview } from '@/lib/shared/clinician/review-deadline'
+import { getClinicianInboxPage, type InboxRow } from './inbox'
 
 export type ClinicianPatientRow = {
   userId: string
   displayName: string | null
   closedSessionCount: number
   lastClosedAt: string | null
+  riskState: PatientRiskState
+  pendingReviews: number
+}
+
+const MAX_PAGES = 20
+
+/** One row per patient; risk is the state shown for their latest session. */
+export function aggregatePatients(rows: InboxRow[]): ClinicianPatientRow[] {
+  const time = (iso: string | null) => (iso ? new Date(iso).getTime() : -Infinity)
+  const byUser = new Map<string, ClinicianPatientRow>()
+  for (const row of rows) {
+    const current = byUser.get(row.userId) ?? {
+      userId: row.userId, displayName: row.displayName, closedSessionCount: 0, lastClosedAt: null,
+      riskState: row.riskState, pendingReviews: 0,
+    }
+    if (time(row.closedAt) > time(current.lastClosedAt)) {
+      current.lastClosedAt = row.closedAt
+      current.riskState = row.riskState
+    }
+    current.closedSessionCount += 1
+    if (isPendingReview(row.assessmentStatus)) current.pendingReviews += 1
+    byUser.set(row.userId, current)
+  }
+  return [...byUser.values()].sort((a, b) => time(b.lastClosedAt) - time(a.lastClosedAt))
 }
 
 /**
- * List patients that have at least one closed clinical session, with
- * aggregate counts and the most recent closure timestamp.
- *
- * Implementation note: supabase-js doesn't expose a clean DISTINCT, so
- * we fetch up to 500 recent closed sessions and aggregate in JS. At
- * 2026 scale this is fine; a DB view can replace it later if needed.
- * Relies on RLS (clinician role can see all closed sessions).
+ * Patients with at least one closed session, built from the same prioritized
+ * inbox rows so risk and pending counts always match the inbox. `truncated`
+ * says that older low-priority sessions were left out.
  */
 export async function getClinicianPatients(
-  supabase: SupabaseClient<Database>
-): Promise<ClinicianPatientRow[]> {
-  const { data: sessions, error: sessionsError } = await supabase
-    .from('clinical_sessions')
-    .select('user_id, closed_at')
-    .eq('status', 'closed')
-    .order('closed_at', { ascending: false })
-    .limit(500)
-
-  if (sessionsError) throw sessionsError
-  if (!sessions || sessions.length === 0) return []
-
-  // Aggregate: count + max(closed_at) per user.
-  const agg = new Map<
-    string,
-    { closedSessionCount: number; lastClosedAt: string | null }
-  >()
-  for (const s of sessions) {
-    const current = agg.get(s.user_id)
-    if (!current) {
-      agg.set(s.user_id, {
-        closedSessionCount: 1,
-        lastClosedAt: s.closed_at,
-      })
-    } else {
-      current.closedSessionCount += 1
-      if (
-        s.closed_at &&
-        (!current.lastClosedAt ||
-          new Date(s.closed_at).getTime() >
-            new Date(current.lastClosedAt).getTime())
-      ) {
-        current.lastClosedAt = s.closed_at
-      }
-    }
+  supabase: SupabaseClient<Database>,
+): Promise<{ patients: ClinicianPatientRow[]; inSession: Set<string>; truncated: boolean }> {
+  const rows = new Map<string, InboxRow>()
+  let hasMore = true
+  for (let page = 1; hasMore && page <= MAX_PAGES; page++) {
+    const result = await getClinicianInboxPage(supabase, { page, pendingOnly: false })
+    // Keyed by session: a session closing between pages can shift the offset.
+    for (const row of result.rows) rows.set(row.sessionId, row)
+    hasMore = result.hasMore
   }
-
-  const userIds = Array.from(agg.keys())
-  const { data: profiles, error: profilesError } = await supabase
-    .from('user_profiles')
-    .select('user_id, display_name, informal_name')
-    .in('user_id', userIds)
-
-  if (profilesError) throw profilesError
-
-  const nameByUser = new Map<string, string | null>()
-  for (const p of profiles ?? []) {
-    nameByUser.set(p.user_id, patientDisplayName(p))
+  const { data: open, error } = await supabase.from('clinical_sessions').select('user_id').neq('status', 'closed').limit(1000)
+  if (error) throw error
+  return {
+    patients: aggregatePatients([...rows.values()]),
+    inSession: new Set((open ?? []).map(session => session.user_id)),
+    truncated: hasMore,
   }
-
-  const rows: ClinicianPatientRow[] = userIds.map((userId) => {
-    const a = agg.get(userId)!
-    return {
-      userId,
-      displayName: nameByUser.get(userId) ?? null,
-      closedSessionCount: a.closedSessionCount,
-      lastClosedAt: a.lastClosedAt,
-    }
-  })
-
-  // Sort by most recent closed session desc; nulls last.
-  rows.sort((a, b) => {
-    const at = a.lastClosedAt ? new Date(a.lastClosedAt).getTime() : -Infinity
-    const bt = b.lastClosedAt ? new Date(b.lastClosedAt).getTime() : -Infinity
-    return bt - at
-  })
-
-  return rows
 }

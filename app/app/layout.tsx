@@ -29,14 +29,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         profileMemoryEnabled={progressiveProfileEnabled(process.env, user.id)}
       />
       <SidebarInset>
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-stone-900/5 bg-background/85 px-3 backdrop-blur-lg md:hidden">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-stone-900/5 bg-background/85 px-3 backdrop-blur-lg md:hidden print:hidden">
           <SidebarTrigger aria-label="Abrir menú" className="size-10" />
           <span className="flex items-center gap-2 font-semibold tracking-tight text-stone-900">
             <BrandOrb className="size-6" />
             Serenia
           </span>
         </header>
-        <div className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8 md:py-10">{children}</div>
+        <div className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8 md:py-10 print:max-w-none print:p-0">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   )

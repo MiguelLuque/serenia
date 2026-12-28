@@ -5,6 +5,9 @@ import {
   LONGITUDINAL_CODES,
   QUESTIONNAIRE_REGISTRY,
 } from '@/lib/shared/questionnaires/registry'
+import { isReviewOverdue, needsAttentionWithoutReport } from '@/lib/shared/clinician/review-deadline'
+import { PROTOCOL_SESSIONS } from '@/lib/shared/clinician/protocol-progress'
+import { RiskStateBadge } from '@/components/clinician/risk-state-badge'
 import { Badge } from '@/components/ui/badge'
 
 function formatRelative(iso: string | null): string {
@@ -22,15 +25,6 @@ function formatRelative(iso: string | null): string {
     month: 'long',
     year: 'numeric',
   })
-}
-
-const RISK_LABEL: Record<
-  Exclude<InboxRow['riskState'], 'none'>,
-  { label: string; variant: 'secondary' | 'destructive' }
-> = {
-  watch: { label: 'Vigilar', variant: 'secondary' },
-  active: { label: 'Riesgo activo', variant: 'destructive' },
-  acute: { label: 'Riesgo agudo', variant: 'destructive' },
 }
 
 function buildLongitudinalLine(row: InboxRow): string {
@@ -67,8 +61,6 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
     <ul className="divide-y divide-stone-200/80 overflow-hidden rounded-2xl border border-stone-200/80 bg-white">
       {rows.map((row) => {
         const status = assessmentStatusLabel(row.assessmentStatus)
-        const riskBadge =
-          row.riskState !== 'none' ? RISK_LABEL[row.riskState] : null
         return (
           <li key={row.sessionId} className={row.hasCrisis ? 'bg-red-50' : undefined}>
             <Link
@@ -91,9 +83,15 @@ export function InboxList({ rows }: { rows: InboxRow[] }) {
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                {riskBadge && (
-                  <Badge variant={riskBadge.variant}>{riskBadge.label}</Badge>
+                {isReviewOverdue(row) && (
+                  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-950">Fuera de plazo</Badge>
                 )}
+                {needsAttentionWithoutReport(row) && (
+                  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-950">Riesgo por atender</Badge>
+                )}
+                {row.urgentDraft && <Badge variant="destructive">Borrador urgente</Badge>}
+                {row.sessionNumber === PROTOCOL_SESSIONS && <Badge variant="secondary">Sesión {PROTOCOL_SESSIONS} de {PROTOCOL_SESSIONS}</Badge>}
+                <RiskStateBadge state={row.riskState} />
                 {row.hasCrisis && (
                   <Badge variant="destructive">CRISIS</Badge>
                 )}

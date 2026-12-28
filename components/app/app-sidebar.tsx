@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, NotebookText, LogOut, Inbox, Users, Brain } from 'lucide-react'
+import { Home, NotebookText, LogOut, Inbox, Users, Brain, ChartSpline, Leaf } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/sidebar'
 import { logoutAction } from '@/app/(auth)/actions'
 import { BrandOrb } from '@/components/brand/brand-mark'
+import { clearQuestionnaireDrafts } from '@/lib/shared/questionnaires/draft'
 
 interface AppSidebarProps {
   displayName: string
@@ -27,6 +28,8 @@ interface AppSidebarProps {
 const patientNav = [
   { href: '/app', label: 'Inicio', icon: Home },
   { href: '/app/sesiones', label: 'Sesiones', icon: NotebookText },
+  { href: '/app/animo', label: 'Tu ánimo', icon: ChartSpline },
+  { href: '/app/calma', label: 'Un momento de calma', icon: Leaf },
 ]
 
 const clinicianNav = [
@@ -97,7 +100,7 @@ export function AppSidebar({ displayName, role, profileMemoryEnabled = false }: 
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="px-3 pb-4 group-data-[collapsible=icon]:px-2">
-        <form action={logoutAction}>
+        <form action={logoutAction} onSubmit={() => clearQuestionnaireDrafts()}>
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton

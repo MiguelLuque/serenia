@@ -6,11 +6,13 @@ import { createAuthenticatedClient } from '@/lib/server/supabase/server'
 import { getOrResolveActiveSession } from '@/lib/server/sessions/service'
 import { getOpenSessionRiskSignals, type OpenSessionRiskSignal } from '@/lib/server/clinician/open-risk'
 import { OpenRiskSignals } from '@/components/clinician/open-risk-signals'
-import { getClinicianInboxPage } from '@/lib/server/clinician/inbox'
+import { getClinicianInboxPage, type InboxRow } from '@/lib/server/clinician/inbox'
+import { markReviewedSignals, markUrgentDrafts } from '@/lib/server/clinician/urgent-drafts'
 import {
   getPatientOpenTasks,
   type PatientOpenTask,
 } from '@/lib/server/patient-tasks/open-tasks'
+import { OverdueReviews } from '@/components/clinician/overdue-reviews'
 import { InboxList } from '@/components/clinician/inbox-list'
 import { Button } from '@/components/ui/button'
 import {
@@ -29,6 +31,10 @@ import {
   safetyCardClass,
   safetyLinkClass,
 } from '@/components/brand/styles'
+import { MoodCheckinCard } from '@/components/patient/mood-checkin'
+import { TaskReport } from '@/components/patient/task-report'
+import { getMoodCheckins, getTaskReports } from '@/lib/server/patient-checkins/read'
+import { madridDay, type TaskReportStatus } from '@/lib/shared/patient-checkins'
 import { startSessionAction } from './actions'
 
 function formatMinutesAgo(from: string): string {
@@ -56,14 +62,14 @@ function formatAgreedOn(iso: string): string {
   return AGREED_ON_FORMATTER.format(new Date(iso))
 }
 
-function OpenAgreementsCard({ tasks }: { tasks: PatientOpenTask[] }) {
+function OpenAgreementsCard({ tasks, reports }: { tasks: PatientOpenTask[]; reports: Record<string, TaskReportStatus> | null }) {
   return (
     <section aria-labelledby="acuerdos-titulo">
       <Card className={brandCardClass}>
         <CardHeader>
           <CardTitle id="acuerdos-titulo">Tus acuerdos recientes</CardTitle>
           <CardDescription>
-            Acuerdos validados tras una revisión clínica.
+            Acuerdos validados tras una revisión clínica.{tasks.length > 0 && reports ? ' Si quieres, marca cómo los llevas.' : ''}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -77,13 +83,14 @@ function OpenAgreementsCard({ tasks }: { tasks: PatientOpenTask[] }) {
               {tasks.map((task) => (
                 <li key={task.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
                   <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-medium text-stone-800">
                       {task.descripcion}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       acordado el {formatAgreedOn(task.createdAt)}
                     </p>
+                    {reports && <TaskReport taskId={task.id} description={task.descripcion} initial={reports[task.id] ?? null} />}
                   </div>
                 </li>
               ))}
@@ -93,7 +100,7 @@ function OpenAgreementsCard({ tasks }: { tasks: PatientOpenTask[] }) {
       </Card>
       {tasks.length > 0 ? (
         <p className="mt-2 px-1 text-xs text-muted-foreground">
-          Estos acuerdos los revisó tu profesional después de una sesión.
+          Estos acuerdos los revisó tu profesional después de una sesión{reports ? ', y podrá ver lo que marques' : ''}.
           Serenia los tendrá presentes la próxima vez que hables con ella.
         </p>
       ) : null}
@@ -116,12 +123,25 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
     const query = await searchParams
     const page = Math.max(1, Math.min(100_000, Number.parseInt(query?.page ?? '1', 10) || 1))
     const pendingOnly = query?.view !== 'all'
-    const { rows, hasMore } = await getClinicianInboxPage(supabase, { page, pendingOnly })
+    const { rows: inboxRows, hasMore } = await getClinicianInboxPage(supabase, { page, pendingOnly })
     // The inbox must stay usable if this supplementary read fails.
     let openRiskSignals: OpenSessionRiskSignal[] = []
     let openRiskUnavailable = false
     try { openRiskSignals = await getOpenSessionRiskSignals(supabase) }
     catch { openRiskUnavailable = true; console.error('[inbox] open-session risk signals unavailable') }
+    let rows = inboxRows
+    let draftsChecked = true
+    const markRows = async (list: InboxRow[]) => markReviewedSignals(supabase, await markUrgentDrafts(supabase, list))
+    try { rows = await markRows(inboxRows) }
+    catch { draftsChecked = false; console.error('[inbox] draft urgency unavailable') }
+    // Page 1 of the pending view already holds the top 100; read it otherwise.
+    let pending: { rows: InboxRow[]; hasMore: boolean } | null = pendingOnly && page === 1 ? { rows, hasMore } : null
+    if (!pending) {
+      try {
+        const first = await getClinicianInboxPage(supabase, { page: 1, pendingOnly: true })
+        pending = { rows: await markRows(first.rows), hasMore: first.hasMore }
+      } catch { console.error('[inbox] overdue reviews unavailable') }
+    }
     const tabClass = (active: boolean) =>
       `inline-flex min-h-11 sm:min-h-9 items-center rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
         active ? 'bg-white text-primary shadow-sm ring-1 ring-stone-900/5' : 'text-muted-foreground hover:text-stone-900'
@@ -137,6 +157,7 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
         />
         <OpenRiskSignals signals={openRiskSignals} />
         {openRiskUnavailable && <p role="alert" className="text-sm text-red-800">No se pudieron comprobar las señales de riesgo de sesiones abiertas. Recarga para reintentar.</p>}
+        {pending ? <OverdueReviews rows={pending.rows} hasMore={pending.hasMore} draftsChecked={draftsChecked} /> : <p role="alert" className="text-sm text-red-800">No se pudo comprobar si hay informes fuera de plazo. Recarga para reintentar.</p>}
         <nav aria-label="Filtros de bandeja" className="inline-flex gap-1 rounded-full bg-muted p-1">
           <Link href="/app" aria-current={pendingOnly ? 'page' : undefined} className={tabClass(pendingOnly)}>Pendientes</Link>
           <Link href="/app?view=all" aria-current={!pendingOnly ? 'page' : undefined} className={tabClass(!pendingOnly)}>Todas</Link>
@@ -152,7 +173,11 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
   }
 
   const activeSession = await getOrResolveActiveSession(supabase, user.id)
-  const openTasks = await getPatientOpenTasks(supabase, user.id)
+  const [openTasks, moodCheckins] = await Promise.all([
+    getPatientOpenTasks(supabase, user.id),
+    getMoodCheckins(supabase, user.id),
+  ])
+  const taskReports = await getTaskReports(supabase, user.id, openTasks.map(task => task.id))
 
   let lastClosed:
     | {
@@ -181,6 +206,8 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
 
   const name = patientDisplayName(profile)
   const lastClosedForCrisis = lastClosed?.closureReason === 'crisis_detected'
+  // Si el registro no se puede leer, el inicio sigue funcionando sin él.
+  const moodCard = moodCheckins && <MoodCheckinCard today={moodCheckins.find(item => item.date === madridDay()) ?? null} />
   const newSessionCard = (
     <Card className={`${brandCardClass} relative overflow-hidden`}>
       <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-[radial-gradient(circle,#ccfbf1_0%,transparent_70%)] opacity-70" />
@@ -230,8 +257,9 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
             </CardContent>
           </Card>
           {openTasks.length > 0 ? (
-            <OpenAgreementsCard tasks={openTasks} />
+            <OpenAgreementsCard tasks={openTasks} reports={taskReports} />
           ) : null}
+          {moodCard}
         </>
       ) : (
         <>
@@ -249,6 +277,7 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
           ) : null}
 
           {!lastClosedForCrisis && newSessionCard}
+          {!lastClosedForCrisis && moodCard}
 
           {lastClosed?.report?.state === 'available' && !lastClosedForCrisis ? (
             <Card className={brandCardClass}>
@@ -265,11 +294,12 @@ export default async function AppHome({ searchParams }: { searchParams?: Promise
 
           {lastClosed?.report && lastClosed.report.state !== 'available' && <p role="status" className="px-1 text-sm text-muted-foreground">{REPORT_STATE_COPY[lastClosed.report.state]}</p>}
           {openTasks.length > 0 || lastClosed !== null ? (
-            <OpenAgreementsCard tasks={openTasks} />
+            <OpenAgreementsCard tasks={openTasks} reports={taskReports} />
           ) : null}
 
           {/* Tras un cierre por crisis el aviso de seguridad manda: la nueva sesión va al final. */}
           {lastClosedForCrisis && newSessionCard}
+          {lastClosedForCrisis && moodCard}
         </>
       )}
     </div>
