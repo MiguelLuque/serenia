@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getQuestionnaireCardHeader } from '@/lib/shared/questionnaires/card-metadata'
+import { clearQuestionnaireDrafts, readQuestionnaireDraft, writeQuestionnaireDraft } from '@/lib/shared/questionnaires/draft'
 
 interface Option {
   value: number
@@ -66,6 +67,8 @@ function QuestionnaireInstance({
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [restored, setRestored] = useState(false)
+  const touchedRef = useRef(false)
   const promptRef = useRef<HTMLParagraphElement>(null)
   const advancedRef = useRef(false)
 
@@ -85,15 +88,42 @@ function QuestionnaireInstance({
 
   function selectOption(option: Option) {
     if (!current || submitting || error) return
-    setAnswers(prev => {
-      const next = { ...prev, [current.order_index]: option }
-      // Editing a gate can hide later items. Ask afresh if they reappear.
-      for (const item of sorted) {
-        if (!isVisible(item.order_index, next)) delete next[item.order_index]
-      }
-      return next
-    })
+    touchedRef.current = true
+    const next = { ...answers, [current.order_index]: option }
+    // Editing a gate can hide later items. Ask afresh if they reappear.
+    for (const item of sorted) {
+      if (!isVisible(item.order_index, next)) delete next[item.order_index]
+    }
+    setAnswers(next)
+    writeQuestionnaireDraft(instanceId, next)
   }
+
+  // Tras recargar, recupera lo respondido en esta pestaña. Se lee después de
+  // montar porque el servidor no tiene acceso a este almacenamiento.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (touchedRef.current) return
+      const draft = readQuestionnaireDraft(instanceId)
+      const next: Record<number, Option> = {}
+      // Solo respuestas consecutivas y que sigan siendo opciones válidas.
+      for (const item of sorted) {
+        if (!isVisible(item.order_index, next)) continue
+        const saved = draft[item.order_index]
+        const option = saved && parseOptions(item.options_json).find(o => o.value === saved.value && o.label === saved.label)
+        if (!option) break
+        next[item.order_index] = option
+      }
+      const count = Object.keys(next).length
+      if (!count) return
+      const visible = sorted.filter(item => isVisible(item.order_index, next))
+      setAnswers(next)
+      setCurrentIdx(Math.min(count, visible.length - 1))
+      setRestored(true)
+    }, 0)
+    return () => clearTimeout(timer)
+    // Una sola vez por cuestionario: el componente se monta de nuevo con cada instancia.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [instanceId])
 
   async function handleNext() {
     if (!current || submitting || !answers[current.order_index]) return
@@ -122,6 +152,7 @@ function QuestionnaireInstance({
         },
       )
       if (!res.ok) throw new Error('questionnaire_submission_failed')
+      clearQuestionnaireDrafts(instanceId)
       setSubmitted(true)
       // Notify the parent after durable scoring. It sends immediately only
       // when no turn is outstanding; otherwise the next admitted turn sees it.
@@ -174,6 +205,7 @@ function QuestionnaireInstance({
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        {restored && <p role="status" className="text-sm text-muted-foreground">Hemos recuperado tus respuestas. Puedes repasarlas con «Anterior».</p>}
         <p id={promptId} ref={promptRef} tabIndex={-1} className="text-[15px] font-medium text-stone-900 outline-none">{current.prompt}</p>
         <div role="radiogroup" aria-labelledby={promptId} className="flex flex-col gap-2">
           {options.map((opt) => {
