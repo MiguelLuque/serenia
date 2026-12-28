@@ -22,6 +22,8 @@ build:isolated exige tracked changes committed, crea git archive HEAD en tempora
 
 workflow:wire conserva veinte payloads originales SDK4.2.4 en tests/fixtures/workflow-wire-before: bytes, hashes, metadata y script original inmutables. Usa serializers/reducers reales del SDK final para lecturas previas y roundtrips: graph/cycles/Error/clases serde/assessment/vistas con offsets sin backing ajeno. DataView fue rechazado en cuatro fronteras del baseline; sólo ese rechazo exacto sería excepción, nunca un error arbitrario. SDK4.8.13+devalue5.9.4 admite DataView: 24 roundtrips. No acredita VM, cifrado/streams, world/HTTP ni replay durable.
 
+`lint` y `typecheck` usan los comandos integrados de Bun (`bun lint`, `bun check`), con versión exacta en devDependencies. `bun lint` lee `eslint.config.mjs` y carga desde ahí los plugins, así que `eslint`, `eslint-config-next` y `typescript` siguen siendo necesarios. `--no-script` evita que Bun ejecute un script del mismo nombre de `package.json` en lugar de su comando. Los tests siguen en Vitest sobre Node, el runtime de producción; Bun no ejecuta la app ni instala dependencias.
+
 ## Auditoría estricta sin excepciones
 
 El gate exige reportes npm v2 completos, contadores coherentes y exit npm congruente. Producción y full deben tener cero advisories de cualquier nivel; cualquier hallazgo, reporte incompleto, error de red o discrepancia de exit falla. Conserva JSON full+production, stderr y exit npm real en directorio privado. npm usa entorno de lista positiva, HOME/cache privados y archivos user/global de configuración vacíos; no hereda credenciales ni proxy del usuario.
